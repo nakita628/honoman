@@ -21,7 +21,7 @@ import panelHtml from '../media/panel.html'
 import { projectRoot, runBlock } from './core/index.js'
 import { isRecord } from './guard/index.js'
 import type { Form, Output } from './types/index.js'
-import { buildCommand, findHonoRequestBlocks, formatResponse, parseCommand } from './utils/index.js'
+import { buildCommand, findHonoRequestBlocks, parseCommand } from './utils/index.js'
 
 /** The block the panel shows. `code` and `response` follow what is sent from it. */
 type Target = {
@@ -126,27 +126,7 @@ async function replaceBlock(uri: Uri, code: string, command: string) {
   return true
 }
 
-/** Writes the response below a block, in place of the one that is there. */
-async function writeResponse(uri: Uri, code: string, response: Output) {
-  const doc = await workspace.openTextDocument(uri)
-  // Found again by its code: the file may have been edited while the request was running.
-  const block = findHonoRequestBlocks(doc.getText()).find((found) => found.code === code)
-  if (!block) return
-  const text = formatResponse(response)
-  const change = new WorkspaceEdit()
-  if (block.response) {
-    const { start, end } = block.response
-    change.replace(uri, new Range(start, 0, end, doc.lineAt(end).text.length), text)
-  } else {
-    change.insert(uri, doc.lineAt(block.end).range.end, `\n\n${text}`)
-  }
-  await workspace.applyEdit(change)
-}
-
-/**
- * Runs a block and shows the response in the panel. The Markdown file is not changed,
- * unless `honoman.writeResponse` is on: then the response is written below the block too.
- */
+/** Runs a block and shows the response in the panel. The Markdown file is not changed. */
 async function run(current: Target) {
   if (busy) return
   setBusy(true)
@@ -160,9 +140,6 @@ async function run(current: Target) {
     current.response = { ...result.response, time: result.time }
     // The response of a block the panel has moved away from is not shown.
     if (target === current) post({ type: 'response', response: current.response })
-    if (workspace.getConfiguration('honoman').get('writeResponse') === true) {
-      await writeResponse(current.uri, current.code, result.written)
-    }
   } finally {
     setBusy(false)
   }

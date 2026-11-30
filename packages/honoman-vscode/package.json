@@ -47,16 +47,6 @@
         "title": "Honoman: Edit"
       }
     ],
-    "configuration": {
-      "title": "Honoman",
-      "properties": {
-        "honoman.writeResponse": {
-          "type": "boolean",
-          "default": false,
-          "description": "Also write the response below the block in the Markdown file. By default the response is only shown in the panel and the file is not changed."
-        }
-      }
-    },
     "markdown.markdownItPlugins": true
   },
   "activationEvents": [

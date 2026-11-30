@@ -3,9 +3,7 @@ import {
   FENCE_CLOSE,
   FENCE_OPEN,
   HONO_REQUEST,
-  LEGACY_MARKER,
   RAW_FLAGS,
-  RESPONSE_OPEN,
 } from '../constants/index.js'
 import { isRecord } from '../guard/index.js'
 // The pure half of Honoman: text in, values out. Finding the `hono request` blocks of a
@@ -27,20 +25,6 @@ function findClose(lines: readonly string[], from: number) {
   return offset === -1 ? lines.length : from + offset
 }
 
-/** The first line at or after `from` that is not empty. */
-function skipBlank(lines: readonly string[], from: number) {
-  const offset = lines.slice(from).findIndex((line) => line !== '')
-  return offset === -1 ? lines.length : from + offset
-}
-
-function findResponse(lines: readonly string[], end: number): Block['response'] {
-  const start = skipBlank(lines, end + 1)
-  const open = lines[start] === LEGACY_MARKER ? skipBlank(lines, start + 1) : start
-  if (!RESPONSE_OPEN.test(lines[open] ?? '')) return undefined
-  const close = findClose(lines, open + 1)
-  return close < lines.length ? { start, end: close } : undefined
-}
-
 /**
  * Finds every `hono request` block of a Markdown document, top to bottom.
  *
@@ -57,8 +41,7 @@ export function findHonoRequestBlocks(text: string): readonly Block[] {
       const end = findClose(lines, line + 1)
       const code = lines.slice(line + 1, end).join('\n')
       if (HONO_REQUEST.test(code)) {
-        const response = findResponse(lines, end)
-        blocks.push({ line, end, code, ...(response ? { response } : {}) })
+        blocks.push({ line, end, code })
       }
       index = end
     }
@@ -108,11 +91,6 @@ export function parseJsonOutput(output: string): StructuredOutput | undefined {
     headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, String(v)])),
     ...parseBody(body),
   }
-}
-
-/** The response block written below a `hono request` block. */
-export function formatResponse({ lang, body }: Output) {
-  return [`\`\`\`${lang}`, body, '```'].join('\n')
 }
 
 /**

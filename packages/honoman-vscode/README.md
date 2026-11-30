@@ -22,12 +22,6 @@ Both appear above each block, in the editor and in the Markdown preview.
 
 [`@hono/cli`](https://github.com/honojs/cli) installed in the project the Markdown file belongs to.
 
-## Settings
-
-| Setting                 | Default |                                         |
-| ----------------------- | ------- | --------------------------------------- |
-| `honoman.writeResponse` | `false` | Also write the response below the block |
-
 ## License
 
 MIT

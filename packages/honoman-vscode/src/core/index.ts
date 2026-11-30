@@ -1,5 +1,4 @@
 // Runs a `hono request` block in the project its Markdown file belongs to.
-import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import fsp from 'node:fs/promises'
@@ -35,17 +34,11 @@ export async function projectRoot(file: string, stop = path.parse(file).root) {
   }
 }
 
-/** The exit code of a child process, once it has closed: `null` when a signal ended it. */
-async function exitCodeOf(child: ChildProcess) {
-  const args: readonly unknown[] = await once(child, 'close')
-  return args.at(0)
-}
-
 /**
  * Runs a command with bash in `cwd`. `node_modules/.bin` goes first in PATH, so a project
  * that has `@hono/cli` installed needs no global `hono`.
  *
- * `output` is the standard output, or the standard error when nothing was printed (the
+ * The result is the standard output, or the standard error when nothing was printed (the
  * command was not found, the app did not build).
  */
 export async function exec(code: string, cwd: string) {
@@ -58,14 +51,14 @@ export async function exec(code: string, cwd: string) {
   }
   try {
     const child = spawn('bash', ['-c', code], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
-    const [stdout, stderr, exitCode] = await Promise.all([
+    const [stdout, stderr] = await Promise.all([
       text(child.stdout),
       text(child.stderr),
-      exitCodeOf(child),
+      once(child, 'close'),
     ])
-    return { output: stdout.trim() === '' ? stderr : stdout, ok: exitCode === 0 }
+    return stdout.trim() === '' ? stderr : stdout
   } catch (error) {
-    return { output: String(error), ok: false }
+    return String(error)
   }
 }
 
@@ -79,17 +72,9 @@ export async function exec(code: string, cwd: string) {
 export async function runBlock(code: string, cwd: string): Promise<RunResult> {
   const jsonCommand = toJsonCommand(code)
   const started = Date.now()
-  const { output, ok } = await exec(jsonCommand ?? code, cwd)
+  const output = await exec(jsonCommand ?? code, cwd)
   const time = Date.now() - started
   // Output that is not what `-J` prints (a build error) is shown as it is.
   const structured = jsonCommand === undefined ? undefined : parseJsonOutput(output)
-  const plain = parseOutput(output)
-  return {
-    response: structured ?? plain,
-    written:
-      structured && jsonCommand !== code ? { lang: structured.lang, body: structured.body } : plain,
-    time,
-    ok,
-    raw: jsonCommand === undefined,
-  }
+  return { response: structured ?? parseOutput(output), time }
 }

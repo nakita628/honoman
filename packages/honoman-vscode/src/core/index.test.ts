@@ -21,41 +21,28 @@ describe('projectRoot', () => {
 
 describe('exec', () => {
   it('returns the standard output', async () => {
-    await expect(exec('echo out; echo err >&2', example)).resolves.toStrictEqual({
-      output: 'out\n',
-      ok: true,
-    })
+    await expect(exec('echo out; echo err >&2', example)).resolves.toBe('out\n')
   })
 
   it('returns the standard error when nothing was printed', async () => {
-    await expect(exec('echo err >&2; exit 3', example)).resolves.toStrictEqual({
-      output: 'err\n',
-      ok: false,
-    })
+    await expect(exec('echo err >&2; exit 3', example)).resolves.toBe('err\n')
   })
 
   it('runs in cwd, with its node_modules/.bin first in PATH', async () => {
-    await expect(exec('pwd; command -v hono', example)).resolves.toStrictEqual({
-      output: `${example}\n${path.join(example, 'node_modules/.bin/hono')}\n`,
-      ok: true,
-    })
+    await expect(exec('pwd; command -v hono', example)).resolves.toBe(
+      `${example}\n${path.join(example, 'node_modules/.bin/hono')}\n`,
+    )
   })
 })
 
 describe('runBlock', () => {
-  it('adds -J for the run, and writes the body alone', async () => {
-    const { time, ...result } = await runBlock('hono request -P /api/todos/1 src/index.ts', example)
-    const body = '{\n  "id": "1",\n  "title": "Write a Hono middleware",\n  "completed": false\n}'
-    expect(result).toStrictEqual({
-      response: {
-        status: 200,
-        headers: { 'content-type': 'application/json', 'x-example': 'todo' },
-        lang: 'json',
-        body,
-      },
-      written: { lang: 'json', body },
-      ok: true,
-      raw: false,
+  it('adds -J for the run, to read the status and the headers', async () => {
+    const { response, time } = await runBlock('hono request -P /api/todos/1 src/index.ts', example)
+    expect(response).toStrictEqual({
+      status: 200,
+      headers: { 'content-type': 'application/json', 'x-example': 'todo' },
+      lang: 'json',
+      body: '{\n  "id": "1",\n  "title": "Write a Hono middleware",\n  "completed": false\n}',
     })
     expect(time).toBeGreaterThan(0)
   })
@@ -93,8 +80,8 @@ describe('runBlock', () => {
     })
   })
 
-  it('writes the whole output when the command has -J itself', async () => {
-    const { response, written } = await runBlock(
+  it('reads the response of a command that has -J itself', async () => {
+    const { response } = await runBlock(
       'hono request -J -X DELETE -P /api/todos/1 src/index.ts',
       example,
     )
@@ -104,17 +91,11 @@ describe('runBlock', () => {
       lang: 'text',
       body: '',
     })
-    expect(written).toStrictEqual({
-      lang: 'json',
-      body: '{\n  "status": 204,\n  "body": "",\n  "headers": {\n    "x-example": "todo"\n  }\n}',
-    })
   })
 
   it('runs a command with -i as it is written', async () => {
-    const { response, written, ok, raw } = await runBlock('hono request -i src/index.ts', example)
-    expect(ok).toBe(true)
-    expect(raw).toBe(true)
-    expect(written).toStrictEqual(response)
+    const { response } = await runBlock('hono request -i src/index.ts', example)
+    expect('status' in response).toBe(false)
     expect(response.lang).toBe('text')
     // The status line, the headers (which `hono request` prints in bold), an empty line and
     // the body: what `-i` prints, not what `-J` does.
@@ -124,8 +105,7 @@ describe('runBlock', () => {
   })
 
   it('returns the error of a command that failed', async () => {
-    const { response, ok } = await runBlock('hono request src/nope.ts', example)
-    expect(ok).toBe(false)
+    const { response } = await runBlock('hono request src/nope.ts', example)
     expect(response.lang).toBe('text')
     expect(response.body.split('\n').find((line) => line.startsWith('Error:'))).toBe(
       'Error: Entry file src/nope.ts does not exist',

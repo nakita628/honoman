@@ -4,7 +4,6 @@ import type { Form } from '../types/index.js'
 import {
   buildCommand,
   findHonoRequestBlocks,
-  formatResponse,
   parseCommand,
   parseJsonOutput,
   parseOutput,
@@ -56,84 +55,15 @@ describe('findHonoRequestBlocks', () => {
     expect(findHonoRequestBlocks(text)).toStrictEqual([])
   })
 
-  it('finds the response block below, across blank lines', () => {
-    const text = [
-      '```bash',
-      'hono request src/index.ts',
-      '```',
-      '',
-      '',
-      '```json',
-      '{ "ok": true }',
-      '```',
-      '',
-      '```bash',
-      'hono request -P /text src/index.ts',
-      '```',
-      '```text',
-      'hello',
-      '```',
-    ].join('\n')
-    expect(findHonoRequestBlocks(text)).toStrictEqual([
-      { line: 0, end: 2, code: 'hono request src/index.ts', response: { start: 5, end: 7 } },
-      {
-        line: 9,
-        end: 11,
-        code: 'hono request -P /text src/index.ts',
-        response: { start: 12, end: 14 },
-      },
-    ])
-  })
-
-  it('does not take a block as the response when text comes between', () => {
-    const text = [
-      '```bash',
-      'hono request src/index.ts',
-      '```',
-      '',
-      '> 200 Response',
-      '',
-      '```json',
-      '{}',
-      '```',
-    ].join('\n')
+  it('reads CRLF documents', () => {
+    const text = '```bash\r\nhono request src/index.ts\r\n```\r\n'
     expect(findHonoRequestBlocks(text)).toStrictEqual([
       { line: 0, end: 2, code: 'hono request src/index.ts' },
-    ])
-  })
-
-  it('starts the response at the legacy marker, so that replacing it removes the marker', () => {
-    const text = [
-      '```bash',
-      'hono request src/index.ts',
-      '```',
-      '',
-      '<!-- response -->',
-      '```json',
-      '{}',
-      '```',
-    ].join('\n')
-    expect(findHonoRequestBlocks(text)).toStrictEqual([
-      { line: 0, end: 2, code: 'hono request src/index.ts', response: { start: 4, end: 7 } },
-    ])
-  })
-
-  it('reads CRLF documents', () => {
-    const text = '```bash\r\nhono request src/index.ts\r\n```\r\n\r\n```json\r\n{}\r\n```\r\n'
-    expect(findHonoRequestBlocks(text)).toStrictEqual([
-      { line: 0, end: 2, code: 'hono request src/index.ts', response: { start: 4, end: 6 } },
     ])
   })
 
   it('ends an unclosed block at the end of the document', () => {
     expect(findHonoRequestBlocks('```bash\nhono request src/index.ts')).toStrictEqual([
-      { line: 0, end: 2, code: 'hono request src/index.ts' },
-    ])
-  })
-
-  it('does not take an unclosed block as the response', () => {
-    const text = ['```bash', 'hono request src/index.ts', '```', '```json', '{}'].join('\n')
-    expect(findHonoRequestBlocks(text)).toStrictEqual([
       { line: 0, end: 2, code: 'hono request src/index.ts' },
     ])
   })
@@ -220,15 +150,6 @@ describe('parseJsonOutput', () => {
     expect(parseJsonOutput('{"status":"200","headers":{}}')).toBeUndefined()
     expect(parseJsonOutput('{"status":200}')).toBeUndefined()
     expect(parseJsonOutput('{"id":"1","title":"a todo, not a response"}')).toBeUndefined()
-  })
-})
-
-describe('formatResponse', () => {
-  it('writes a fenced block', () => {
-    expect(formatResponse({ lang: 'json', body: '{\n  "ok": true\n}' })).toBe(
-      '```json\n{\n  "ok": true\n}\n```',
-    )
-    expect(formatResponse({ lang: 'text', body: 'hello' })).toBe('```text\nhello\n```')
   })
 })
 
