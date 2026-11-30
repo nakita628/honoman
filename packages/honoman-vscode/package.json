@@ -1,0 +1,68 @@
+{
+  "name": "honoman",
+  "displayName": "Honoman",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Unofficial: not a Hono project. Run the `hono request` code blocks of a Markdown file from the editor and the preview, and read the response in a side panel.",
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "hono",
+    "markdown",
+    "request"
+  ],
+  "bugs": {
+    "url": "https://github.com/nakita628/honoman/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nakita628/honoman.git"
+  },
+  "publisher": "nakita628",
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "package": "vp pack && node scripts/package.ts",
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/vscode": "~1.80.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "catalog:"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "honoman.send",
+        "title": "Honoman: Send"
+      },
+      {
+        "command": "honoman.edit",
+        "title": "Honoman: Edit"
+      }
+    ],
+    "configuration": {
+      "title": "Honoman",
+      "properties": {
+        "honoman.writeResponse": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also write the response below the block in the Markdown file. By default the response is only shown in the panel and the file is not changed."
+        }
+      }
+    },
+    "markdown.markdownItPlugins": true
+  },
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "engines": {
+    "vscode": "^1.80.0"
+  }
+}
