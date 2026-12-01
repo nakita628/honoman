@@ -8,8 +8,9 @@ import { randomBytes } from 'node:crypto'
 
 import { env, Uri, window } from 'vscode'
 
-import { isRecord } from '../guard/index.js'
+import { isRecord, read } from '../guard/index.js'
 import { edit, send } from '../panel/index.js'
+import { PreviewLinkSchema } from '../schema/index.js'
 import { isRequestFence } from '../utils/index.js'
 
 /** The part of a markdown-it token a fence rule reads. */
@@ -51,16 +52,14 @@ function requestLine(fence: FenceToken | undefined) {
 
 /** Receives a link of the preview (`vscode://<extension id>/send?...`). */
 export async function handleUri(uri: Uri) {
-  const query = new URLSearchParams(uri.query)
-  const line = Number(query.get('line'))
-  const doc = query.get('doc')
-  if (query.get('token') !== token || doc === null || doc === '' || !Number.isInteger(line)) {
+  const link = read(PreviewLinkSchema, Object.fromEntries(new URLSearchParams(uri.query)))
+  if (link?.token !== token) {
     void window.showWarningMessage('Honoman: this link is out of date. Reopen the preview.')
     return
   }
-  const docUri = Uri.parse(Buffer.from(doc, 'base64url').toString(), true)
-  if (uri.path === '/send') await send(docUri, line)
-  if (uri.path === '/edit') await edit(docUri, line)
+  const doc = Uri.parse(Buffer.from(link.doc, 'base64url').toString(), true)
+  if (uri.path === '/send') await send(doc, link.line)
+  if (uri.path === '/edit') await edit(doc, link.line)
 }
 
 /** The markdown-it plugin of the extension `extensionId`, which the links lead back to. */
@@ -79,6 +78,7 @@ export function previewPlugin(extensionId: string) {
       const html = fence
         ? fence(tokens, index, options, renderEnv, self)
         : self.renderToken(tokens, index, options)
+      // VS Code hands a rule of its preview the document being drawn.
       const doc = isRecord(renderEnv) ? renderEnv.currentDocument : undefined
       const line = requestLine(tokens[index])
       if (!(doc instanceof Uri) || line === undefined) return html

@@ -16,7 +16,8 @@ import {
 } from 'vscode'
 
 import { projectRoot, runBlock } from '../core/index.js'
-import { toHostMessage } from '../guard/index.js'
+import { read } from '../guard/index.js'
+import { HostMessageSchema } from '../schema/index.js'
 import type { Form, PanelMessage, RunResult } from '../types/index.js'
 import { buildCommand, findHonoRequestBlocks, parseCommand } from '../utils/index.js'
 import panelHtml from '../webview/index.html'
@@ -95,7 +96,7 @@ async function run(current: Target) {
 }
 
 async function onMessage(value: unknown) {
-  const message = toHostMessage(value)
+  const message = read(HostMessageSchema, value)
   if (!message || !target) return
   if (message.type === 'ready') {
     post({ type: 'load', form: target.form })

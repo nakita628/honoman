@@ -5,7 +5,8 @@ import {
   HONO_REQUEST,
   RAW_FLAGS,
 } from '../constants/index.js'
-import { isRecord, toHeaders } from '../guard/index.js'
+import { read } from '../guard/index.js'
+import { JsonOutputSchema, JsonSchema } from '../schema/index.js'
 // The pure half of Honoman: text in, values out. Finding the `hono request` blocks of a
 // Markdown document, reading and writing the command of one, and reading what the command
 // printed.
@@ -59,22 +60,13 @@ export function findHonoRequestBlocks(text: string): readonly Block[] {
   return blocks
 }
 
-function parseJson(text: string): { readonly value: unknown } | undefined {
-  try {
-    const value: unknown = JSON.parse(text)
-    return { value }
-  } catch {
-    return undefined
-  }
-}
-
 /** Makes the output of a command ready to show. JSON is pretty-printed. */
 export function parseOutput(output: string): Output {
   const text = output.trim()
-  const parsed = parseJson(text)
-  return parsed
-    ? { lang: 'json', body: JSON.stringify(parsed.value, null, 2) }
-    : { lang: 'text', body: text }
+  const value = read(JsonSchema, text)
+  return value === undefined
+    ? { lang: 'text', body: text }
+    : { lang: 'json', body: JSON.stringify(value, null, 2) }
 }
 
 function parseBody(body: unknown): Output {
@@ -91,15 +83,8 @@ function parseBody(body: unknown): Output {
  * the caller shows the output as it is.
  */
 export function parseJsonOutput(output: string): StructuredOutput | undefined {
-  const parsed = parseJson(output)
-  if (!parsed || !isRecord(parsed.value)) return undefined
-  const { status, headers, body } = parsed.value
-  if (typeof status !== 'number' || !isRecord(headers)) return undefined
-  return {
-    status,
-    headers: toHeaders(headers),
-    ...parseBody(body),
-  }
+  const parsed = read(JsonOutputSchema, output)
+  return parsed && { status: parsed.status, headers: parsed.headers, ...parseBody(parsed.body) }
 }
 
 /**
@@ -151,19 +136,13 @@ export function tokenize(code: string): readonly string[] {
 }
 
 function prettyJson(text: string) {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2)
-  } catch {
-    return text
-  }
+  const value = read(JsonSchema, text)
+  return value === undefined ? text : JSON.stringify(value, null, 2)
 }
 
 function compactJson(text: string) {
-  try {
-    return JSON.stringify(JSON.parse(text))
-  } catch {
-    return text
-  }
+  const value = read(JsonSchema, text)
+  return value === undefined ? text : JSON.stringify(value)
 }
 
 /** Splits what `-P` takes into the path and its query. */

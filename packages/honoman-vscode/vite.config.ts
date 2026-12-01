@@ -1,6 +1,11 @@
 import { defineConfig } from 'vite-plus'
 
+import { pureComponentLint, pureLint } from '../../lint/pure.ts'
+import { reactLint, reactPlugins } from '../../lint/react.ts'
 import { lint } from '../../lint/rules.ts'
+
+// The modules that act on the world: they run a command, talk to VS Code, or touch the page.
+const EFFECTS = ['**/core/**', '**/panel/**', '**/preview/**', '**/effects/**', '**/extension.js']
 
 // oxlint-disable-next-line import/no-default-export -- Vite resolves the config through its default export
 export default defineConfig({
@@ -39,6 +44,7 @@ export default defineConfig({
   },
   lint: {
     ...lint,
+    plugins: reactPlugins,
     ignorePatterns: ['**/dist/**'],
     overrides: [
       {
@@ -48,11 +54,21 @@ export default defineConfig({
         files: ['src/text.d.ts'],
         rules: { 'import/unambiguous': 'off' },
       },
-      {
-        // The panel runs in the webview, a browser.
-        files: ['src/webview/**'],
-        env: { browser: true },
-      },
+      // The panel is drawn with React in the webview, a browser.
+      reactLint(['src/webview/**']),
+      // The halves that only compute, kept apart from the ones that act (`EFFECTS`).
+      pureLint(
+        [
+          'src/constants/**',
+          'src/guard/**',
+          'src/schema/**',
+          'src/types/**',
+          'src/utils/**',
+          'src/webview/state.ts',
+        ],
+        EFFECTS,
+      ),
+      pureComponentLint(['src/webview/components/**'], EFFECTS),
     ],
   },
 })

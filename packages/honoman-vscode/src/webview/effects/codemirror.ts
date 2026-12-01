@@ -9,7 +9,7 @@ import { Compartment, EditorState } from '@codemirror/state'
 import { tags } from '@lezer/highlight'
 import { basicSetup, EditorView } from 'codemirror'
 
-import { isRecord } from '../guard/index.js'
+import { isRecord } from '../../guard/index.js'
 
 // The colors of the VS Code theme, so the editor follows a change of theme with no reload.
 const theme = EditorView.theme({

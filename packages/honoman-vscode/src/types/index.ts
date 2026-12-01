@@ -1,4 +1,19 @@
-// The types of Honoman, in one place: what the modules hand to one another.
+// The types of Honoman, in one place: what the modules hand to one another. A value that is
+// read from outside has its type from its schema (schema/index.ts).
+import type { InferOutput } from 'valibot'
+
+import type {
+  FormSchema,
+  HostMessageSchema,
+  OutputSchema,
+  PairSchema,
+  PanelMessageSchema,
+  RunResultSchema,
+  StructuredOutputSchema,
+} from '../schema/index.js'
+
+/** A value nothing writes to, all the way down. */
+type Immutable<T> = T extends object ? { readonly [K in keyof T]: Immutable<T[K]> } : T
 
 /** A `hono request` block. Lines are 0-based. */
 export type Block = {
@@ -10,56 +25,16 @@ export type Block = {
   readonly code: string
 }
 
-/** What a response looks like once it is ready to be shown. */
-export type Output = {
-  readonly lang: 'json' | 'text'
-  readonly body: string
-}
+export type Pair = Immutable<InferOutput<typeof PairSchema>>
 
-/** The output of `hono request -J`: the response with its status and headers. */
-export type StructuredOutput = Output & {
-  readonly status: number
-  readonly headers: { readonly [k: string]: string }
-}
+export type Form = Immutable<InferOutput<typeof FormSchema>>
 
-/** A name and its value: a query parameter, a header. */
-export type Pair = readonly [key: string, value: string]
+export type Output = Immutable<InferOutput<typeof OutputSchema>>
 
-/** The values of a request form. */
-export type Form = {
-  readonly method: string
-  /** The request path, without its query. */
-  readonly path: string
-  readonly query: readonly Pair[]
-  readonly headers: readonly Pair[]
-  readonly body: string
-  /** The Hono app file, the last argument of `hono request`. */
-  readonly file: string
-  /** Whether the command carries `-J` itself. */
-  readonly json: boolean
-}
+export type StructuredOutput = Immutable<InferOutput<typeof StructuredOutputSchema>>
 
-/** The result of running one block. */
-export type RunResult = {
-  /** What to show: the response with its status and headers when `-J` could be read. */
-  readonly response: Output | StructuredOutput
-  /**
-   * How long the command took, in milliseconds. `hono request` builds the app on every run,
-   * so this is not the response time of the API.
-   */
-  readonly time: number
-}
+export type RunResult = Immutable<InferOutput<typeof RunResultSchema>>
 
-/** What the extension tells the panel. */
-export type PanelMessage =
-  | { readonly type: 'load'; readonly form: Form }
-  /** The result of the last run, or `undefined` for a block that has not run yet. */
-  | { readonly type: 'result'; readonly result: RunResult | undefined }
-  | { readonly type: 'busy'; readonly busy: boolean }
+export type PanelMessage = Immutable<InferOutput<typeof PanelMessageSchema>>
 
-/** What the panel tells the extension. */
-export type HostMessage =
-  /** The panel has loaded and asks for its state. */
-  | { readonly type: 'ready' }
-  | { readonly type: 'copy'; readonly text: string }
-  | { readonly type: 'send'; readonly form: Form }
+export type HostMessage = Immutable<InferOutput<typeof HostMessageSchema>>

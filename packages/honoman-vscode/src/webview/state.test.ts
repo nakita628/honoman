@@ -2,7 +2,20 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import type { Form } from '../types/index.js'
 import type { Action, State } from './state.js'
-import { filled, initialState, reduce, toForm } from './state.js'
+import {
+  filled,
+  formatJson,
+  headersOf,
+  initialState,
+  jsonBodyOf,
+  reduce,
+  requestCount,
+  responseCount,
+  shownBody,
+  statusClass,
+  statusOf,
+  toForm,
+} from './state.js'
 
 const form: Form = {
   method: 'POST',
@@ -38,6 +51,7 @@ describe('reduce', () => {
   it('loads a form, with an empty row at the end of each table', () => {
     expect(after({ type: 'load', form })).toStrictEqual({
       ...initialState,
+      loaded: form,
       method: 'POST',
       path: '/api/todos',
       query: [
@@ -61,15 +75,15 @@ describe('reduce', () => {
   })
 
   it('adds a row when the last one is typed in', () => {
-    const typed = after({ type: 'row', table: 'headers', index: 0, pair: ['A', ''] })
+    const typed = after({ type: 'cell', table: 'headers', index: 0, column: 0, text: 'A' })
     expect(typed.headers).toStrictEqual([
       ['A', ''],
       ['', ''],
     ])
     expect(
-      reduce(typed, { type: 'row', table: 'headers', index: 0, pair: ['Ab', ''] }).headers,
+      reduce(typed, { type: 'cell', table: 'headers', index: 0, column: 1, text: '1' }).headers,
     ).toStrictEqual([
-      ['Ab', ''],
+      ['A', '1'],
       ['', ''],
     ])
   })
@@ -127,8 +141,9 @@ describe('toForm', () => {
   it('takes a query still in Path, drops empty rows and falls back to /', () => {
     const state = after(
       { type: 'field', name: 'path', value: ' ?a=1' },
-      { type: 'row', table: 'headers', index: 0, pair: [' X-A ', ' 1 '] },
-      { type: 'row', table: 'headers', index: 1, pair: ['', 'no key'] },
+      { type: 'cell', table: 'headers', index: 0, column: 0, text: ' X-A ' },
+      { type: 'cell', table: 'headers', index: 0, column: 1, text: ' 1 ' },
+      { type: 'cell', table: 'headers', index: 1, column: 1, text: 'no key' },
       { type: 'field', name: 'file', value: ' app.ts ' },
     )
     expect(toForm(state, '')).toStrictEqual({
@@ -140,5 +155,80 @@ describe('toForm', () => {
       file: 'app.ts',
       json: false,
     })
+  })
+})
+
+describe('requestCount', () => {
+  it('counts the rows of a table that have a key, and marks a Body that has text', () => {
+    const state = after({ type: 'load', form })
+    expect(requestCount(state, 'query')).toBe('(1)')
+    expect(requestCount(state, 'headers')).toBe('(1)')
+    expect(requestCount(state, 'body')).toBe('●')
+    expect(requestCount(state, 'app')).toBe('')
+  })
+
+  it('is empty for nothing', () => {
+    expect(requestCount(initialState, 'query')).toBe('')
+    expect(requestCount(initialState, 'body')).toBe('')
+  })
+})
+
+describe('the result', () => {
+  const plain = { response: { lang: 'text', body: 'ok' }, time: 3 } as const
+  const structured = {
+    response: { lang: 'json', body: '{}', status: 201, headers: { 'x-a': '1', 'x-b': '2' } },
+    time: 3,
+  } as const
+
+  it('has the status and the headers `-J` gave', () => {
+    expect(statusOf(structured)).toBe(201)
+    expect(headersOf(structured)).toStrictEqual([
+      ['x-a', '1'],
+      ['x-b', '2'],
+    ])
+    expect(responseCount(structured, 'headers')).toBe('(2)')
+  })
+
+  it('has neither without `-J`, or without a result', () => {
+    expect(statusOf(plain)).toBeUndefined()
+    expect(headersOf(plain)).toStrictEqual([])
+    expect(statusOf(undefined)).toBeUndefined()
+    expect(headersOf(undefined)).toStrictEqual([])
+    expect(responseCount(undefined, 'headers')).toBe('')
+    expect(responseCount(structured, 'body')).toBe('')
+  })
+})
+
+describe('jsonBodyOf', () => {
+  it('is the body of a JSON response, and nothing otherwise', () => {
+    expect(jsonBodyOf({ response: { lang: 'json', body: '{}' }, time: 1 })).toBe('{}')
+    expect(jsonBodyOf({ response: { lang: 'text', body: '{}' }, time: 1 })).toBeUndefined()
+    expect(jsonBodyOf(undefined)).toBeUndefined()
+  })
+})
+
+describe('shownBody', () => {
+  it('says so when there is no body', () => {
+    expect(shownBody('')).toBe('(no body)')
+    expect(shownBody('ok')).toBe('ok')
+  })
+})
+
+describe('statusClass', () => {
+  it('is ok below 300, warn below 500 and err from there', () => {
+    expect(statusClass(204)).toBe('status ok')
+    expect(statusClass(302)).toBe('status warn')
+    expect(statusClass(404)).toBe('status warn')
+    expect(statusClass(500)).toBe('status err')
+  })
+})
+
+describe('formatJson', () => {
+  it('pretty-prints a JSON text', () => {
+    expect(formatJson('{"a":[1]}')).toStrictEqual({ text: '{\n  "a": [\n    1\n  ]\n}' })
+  })
+
+  it('says why a text is not JSON', () => {
+    expect(formatJson('')).toStrictEqual({ error: 'Not valid JSON: Unexpected end of JSON input' })
   })
 })
