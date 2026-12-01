@@ -23,7 +23,7 @@ const {
 
 await fsp.writeFile(
   path.join(dist, 'package.json'),
-  `${JSON.stringify({ ...kept, main: './extension.cjs', files: ['extension.cjs', 'README.md', 'LICENSE'] }, null, 2)}\n`,
+  `${JSON.stringify({ ...kept, main: './extension.cjs', files: ['extension.cjs', 'webview.iife.js', 'README.md', 'LICENSE'] }, null, 2)}\n`,
 )
 await fsp.copyFile(path.join(root, 'README.md'), path.join(dist, 'README.md'))
 await fsp.copyFile(path.join(root, '../../LICENSE'), path.join(dist, 'LICENSE'))

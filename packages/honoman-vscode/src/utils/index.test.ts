@@ -4,9 +4,12 @@ import type { Form } from '../types/index.js'
 import {
   buildCommand,
   findHonoRequestBlocks,
+  isRequestFence,
+  joinPath,
   parseCommand,
   parseJsonOutput,
   parseOutput,
+  splitPath,
   toJsonCommand,
   tokenize,
 } from './index.js'
@@ -66,6 +69,57 @@ describe('findHonoRequestBlocks', () => {
     expect(findHonoRequestBlocks('```bash\nhono request src/index.ts')).toStrictEqual([
       { line: 0, end: 2, code: 'hono request src/index.ts' },
     ])
+  })
+})
+
+describe('isRequestFence', () => {
+  it('is a bash, sh or shell fence that starts with hono request', () => {
+    expect(isRequestFence('```', 'bash', 'hono request -P /a src/index.ts\n')).toBe(true)
+    expect(isRequestFence('```', 'sh  ', '  hono  request -P /a\n')).toBe(true)
+    expect(isRequestFence('```', 'shell', 'hono request\n')).toBe(true)
+  })
+
+  it('is not another language, another command or another fence', () => {
+    expect(isRequestFence('```', 'ts', 'hono request -P /a\n')).toBe(false)
+    expect(isRequestFence('```', 'bash', 'curl localhost\n')).toBe(false)
+    expect(isRequestFence('~~~', 'bash', 'hono request -P /a\n')).toBe(false)
+    expect(isRequestFence('````', 'bash', 'hono request -P /a\n')).toBe(false)
+  })
+})
+
+describe('splitPath', () => {
+  it('has no query for a path without one', () => {
+    expect(splitPath('/api/todos')).toStrictEqual({ path: '/api/todos', query: [] })
+  })
+
+  it('reads the query, decoded', () => {
+    expect(splitPath('/api/todos?completed=true&q=a%20b&q=c+d')).toStrictEqual({
+      path: '/api/todos',
+      query: [
+        ['completed', 'true'],
+        ['q', 'a b'],
+        ['q', 'c d'],
+      ],
+    })
+  })
+
+  it('drops a question mark nothing follows', () => {
+    expect(splitPath('/api/todos?')).toStrictEqual({ path: '/api/todos', query: [] })
+  })
+})
+
+describe('joinPath', () => {
+  it('is the path when there is no query', () => {
+    expect(joinPath('/api/todos', [])).toBe('/api/todos')
+  })
+
+  it('writes the query, encoded', () => {
+    expect(
+      joinPath('/api/todos', [
+        ['q', 'a b'],
+        ['x&y', '1=2'],
+      ]),
+    ).toBe('/api/todos?q=a%20b&x%26y=1%3D2')
   })
 })
 
@@ -195,7 +249,8 @@ describe('parseCommand', () => {
     expect(parseCommand('hono request src/index.ts')).toStrictEqual({
       method: 'GET',
       path: '/',
-      headers: '',
+      query: [],
+      headers: [],
       body: '',
       file: 'src/index.ts',
       json: false,
@@ -213,7 +268,11 @@ describe('parseCommand', () => {
     expect(parseCommand(code)).toStrictEqual({
       method: 'POST',
       path: '/api/todos',
-      headers: 'Content-Type: application/json\nAccept: application/json',
+      query: [],
+      headers: [
+        ['Content-Type', 'application/json'],
+        ['Accept', 'application/json'],
+      ],
       body: '{\n  "title": "Try Honoman"\n}',
       file: 'src/index.ts',
       json: true,
@@ -225,19 +284,30 @@ describe('parseCommand', () => {
       "hono request --json --method PATCH --path '/a?b=1' --header 'X-A: 1' --data 'plain' app.ts"
     expect(parseCommand(code)).toStrictEqual({
       method: 'PATCH',
-      path: '/a?b=1',
-      headers: 'X-A: 1',
+      path: '/a',
+      query: [['b', '1']],
+      headers: [['X-A', '1']],
       body: 'plain',
       file: 'app.ts',
       json: true,
     })
   })
 
+  it('reads a header without a value or with a colon in it', () => {
+    expect(
+      parseCommand("hono request -H 'X-Empty' -H 'X-Time: 10:30' src/index.ts").headers,
+    ).toStrictEqual([
+      ['X-Empty', ''],
+      ['X-Time', '10:30'],
+    ])
+  })
+
   it('has no file when the command names none', () => {
     expect(parseCommand('hono request -P /a')).toStrictEqual({
       method: 'GET',
       path: '/a',
-      headers: '',
+      query: [],
+      headers: [],
       body: '',
       file: '',
       json: false,
@@ -251,7 +321,8 @@ describe('buildCommand', () => {
       buildCommand({
         method: 'GET',
         path: '/api/todos',
-        headers: '',
+        query: [],
+        headers: [],
         body: '',
         file: 'src/index.ts',
         json: false,
@@ -264,7 +335,12 @@ describe('buildCommand', () => {
       buildCommand({
         method: 'POST',
         path: '/api/todos',
-        headers: 'Content-Type: application/json\n\n  Accept: application/json  ',
+        query: [],
+        headers: [
+          ['Content-Type', 'application/json'],
+          ['', ''],
+          ['Accept', 'application/json'],
+        ],
         body: '{\n  "title": "Try Honoman"\n}\n',
         file: 'src/index.ts',
         json: true,
@@ -284,13 +360,17 @@ describe('buildCommand', () => {
     expect(
       buildCommand({
         method: 'GET',
-        path: '/api/todos?completed=true&q=a b',
-        headers: '',
+        path: '/api/todos',
+        query: [
+          ['completed', 'true'],
+          ['q', 'a b'],
+        ],
+        headers: [],
         body: '',
         file: 'src/index.ts',
         json: false,
       }),
-    ).toBe("hono request -P '/api/todos?completed=true&q=a b' src/index.ts")
+    ).toBe("hono request -P '/api/todos?completed=true&q=a%20b' src/index.ts")
   })
 
   it('leaves a path with a parameter unquoted', () => {
@@ -298,7 +378,8 @@ describe('buildCommand', () => {
       buildCommand({
         method: 'DELETE',
         path: '/api/todos/:id',
-        headers: '',
+        query: [],
+        headers: [],
         body: '',
         file: 'src/index.ts',
         json: false,
@@ -311,7 +392,8 @@ describe('buildCommand', () => {
       buildCommand({
         method: 'POST',
         path: '/',
-        headers: '',
+        query: [],
+        headers: [],
         body: "it's",
         file: 'src/index.ts',
         json: false,
@@ -321,18 +403,38 @@ describe('buildCommand', () => {
 
   it('falls back to the default app file', () => {
     expect(
-      buildCommand({ method: 'GET', path: '/', headers: '', body: '', file: '', json: false }),
+      buildCommand({
+        method: 'GET',
+        path: '/',
+        query: [],
+        headers: [],
+        body: '',
+        file: '',
+        json: false,
+      }),
     ).toBe('hono request -P / src/api/index.ts')
   })
 })
 
 describe('buildCommand and parseCommand', () => {
   const forms: readonly Form[] = [
-    { method: 'GET', path: '/', headers: '', body: '', file: 'src/index.ts', json: false },
     {
       method: 'GET',
-      path: '/api/todos?completed=true&title=a%20b',
-      headers: 'Accept: application/json',
+      path: '/',
+      query: [],
+      headers: [],
+      body: '',
+      file: 'src/index.ts',
+      json: false,
+    },
+    {
+      method: 'GET',
+      path: '/api/todos',
+      query: [
+        ['completed', 'true'],
+        ['title', 'a b'],
+      ],
+      headers: [['Accept', 'application/json']],
       body: '',
       file: 'src/api/index.ts',
       json: true,
@@ -340,7 +442,11 @@ describe('buildCommand and parseCommand', () => {
     {
       method: 'POST',
       path: '/api/todos',
-      headers: 'Content-Type: application/json\nAuthorization: Bearer a.b-c',
+      query: [],
+      headers: [
+        ['Content-Type', 'application/json'],
+        ['Authorization', 'Bearer a.b-c'],
+      ],
       body: '{\n  "title": "it\'s \\"quoted\\"",\n  "tags": [\n    "a",\n    "b"\n  ]\n}',
       file: 'src/index.ts',
       json: false,
@@ -348,7 +454,8 @@ describe('buildCommand and parseCommand', () => {
     {
       method: 'PUT',
       path: '/text',
-      headers: 'Content-Type: text/plain',
+      query: [],
+      headers: [['Content-Type', 'text/plain']],
       body: 'two words, $HOME and `backticks`',
       file: 'app.tsx',
       json: false,

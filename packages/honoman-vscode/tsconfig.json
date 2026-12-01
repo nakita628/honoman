@@ -11,6 +11,7 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "types": ["node"],
+    "jsx": "react-jsx",
     "exactOptionalPropertyTypes": true
   },
   "exclude": ["vite.config.ts", "dist"]

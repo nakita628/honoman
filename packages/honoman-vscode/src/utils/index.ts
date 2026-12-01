@@ -5,11 +5,11 @@ import {
   HONO_REQUEST,
   RAW_FLAGS,
 } from '../constants/index.js'
-import { isRecord } from '../guard/index.js'
+import { isRecord, toHeaders } from '../guard/index.js'
 // The pure half of Honoman: text in, values out. Finding the `hono request` blocks of a
 // Markdown document, reading and writing the command of one, and reading what the command
 // printed.
-import type { Block, Form, Output, StructuredOutput } from '../types/index.js'
+import type { Block, Form, Output, Pair, StructuredOutput } from '../types/index.js'
 
 function isFenceOpen(line: string | undefined) {
   return line !== undefined && FENCE_OPEN.test(line)
@@ -23,6 +23,15 @@ function isFenceClose(line: string | undefined) {
 function findClose(lines: readonly string[], from: number) {
   const offset = lines.slice(from).findIndex((line) => isFenceClose(line))
   return offset === -1 ? lines.length : from + offset
+}
+
+/**
+ * Whether a fence the Markdown preview draws is a `hono request` block: the same question
+ * `findHonoRequestBlocks` asks of the lines of the document, so that the editor and the
+ * preview agree. `markup` is the fence itself and `info` what follows it.
+ */
+export function isRequestFence(markup: string, info: string, content: string) {
+  return FENCE_OPEN.test(`${markup}${info}`) && HONO_REQUEST.test(content)
 }
 
 /**
@@ -88,7 +97,7 @@ export function parseJsonOutput(output: string): StructuredOutput | undefined {
   if (typeof status !== 'number' || !isRecord(headers)) return undefined
   return {
     status,
-    headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, String(v)])),
+    headers: toHeaders(headers),
     ...parseBody(body),
   }
 }
@@ -157,13 +166,40 @@ function compactJson(text: string) {
   }
 }
 
+/** Splits what `-P` takes into the path and its query. */
+export function splitPath(text: string): {
+  readonly path: string
+  readonly query: readonly Pair[]
+} {
+  const start = text.indexOf('?')
+  if (start === -1) return { path: text, query: [] }
+  return { path: text.slice(0, start), query: [...new URLSearchParams(text.slice(start + 1))] }
+}
+
+/** Writes a path and its query as what `-P` takes. */
+export function joinPath(path: string, query: readonly Pair[]) {
+  if (query.length === 0) return path
+  const search = query
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join('&')
+  return `${path}?${search}`
+}
+
+/** Reads what `-H` takes, `Name: value`. */
+function splitHeader(text: string): Pair {
+  const colon = text.indexOf(':')
+  return colon === -1
+    ? [text.trim(), '']
+    : [text.slice(0, colon).trim(), text.slice(colon + 1).trim()]
+}
+
 /** Reads a `hono request` command into the values of a request form. */
 export function parseCommand(code: string): Form {
   // The first two arguments are `hono` and `request`.
   const tokens = tokenize(code.trim()).slice(2)
-  const headers: string[] = []
+  const headers: Pair[] = []
   let method = 'GET'
-  let path = '/'
+  let target = '/'
   let body = ''
   let file = ''
   let json = false
@@ -175,10 +211,10 @@ export function parseCommand(code: string): Form {
       method = value ?? 'GET'
       index += 1
     } else if (token === '-P' || token === '--path') {
-      path = value ?? '/'
+      target = value ?? '/'
       index += 1
     } else if (token === '-H' || token === '--header') {
-      headers.push(value ?? '')
+      headers.push(splitHeader(value ?? ''))
       index += 1
     } else if (token === '-d' || token === '--data') {
       body = value ?? ''
@@ -192,8 +228,8 @@ export function parseCommand(code: string): Form {
   }
   return {
     method: method.toUpperCase(),
-    path,
-    headers: headers.join('\n'),
+    ...splitPath(target),
+    headers,
     // A JSON body is pretty-printed so that it can be edited.
     body: prettyJson(body),
     file,
@@ -207,19 +243,18 @@ function shellQuote(text: string) {
 
 /** Writes the values of a request form as a `hono request` command, one option per line. */
 export function buildCommand(form: Form) {
+  const target = joinPath(form.path, form.query)
   const first = [
     'hono request',
     ...(form.json ? ['-J'] : []),
     ...(form.method !== '' && form.method !== 'GET' ? [`-X ${form.method}`] : []),
-    `-P ${/^[\w/.:{}%-]+$/u.test(form.path) ? form.path : shellQuote(form.path)}`,
+    `-P ${/^[\w/.:{}%-]+$/u.test(target) ? target : shellQuote(target)}`,
   ].join(' ')
   const body = form.body.trim()
   const rest = [
     ...form.headers
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line !== '')
-      .map((line) => `-H ${shellQuote(line)}`),
+      .filter(([key]) => key !== '')
+      .map(([key, value]) => `-H ${shellQuote(`${key}: ${value}`.trim())}`),
     ...(body === '' ? [] : [`-d ${shellQuote(compactJson(body))}`]),
     form.file === '' ? DEFAULT_APP_FILE : form.file,
   ]

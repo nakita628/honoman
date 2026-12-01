@@ -7,8 +7,9 @@
   "workspaces": {
     ".": {},
     "packages/honoman-vscode": {
-      // The entry of `pack` in vite.config.ts, which `main` loads once it is built.
-      "entry": ["src/extension.ts"],
+      // The entries of `pack` in vite.config.ts: what `main` loads once it is built, and the
+      // script of the panel.
+      "entry": ["src/extension.ts", "src/webview/index.tsx"],
     },
     "examples/todo": {
       // The app the `hono request` blocks of api.md name.

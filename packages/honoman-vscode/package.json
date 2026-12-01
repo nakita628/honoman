@@ -31,9 +31,20 @@
     "test": "vp test"
   },
   "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@lezer/highlight": "^1.2.5",
     "@types/node": "catalog:",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@types/vscode": "~1.80.0",
     "@vscode/vsce": "^4.1.1",
+    "codemirror": "^6.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "catalog:"
   },
   "contributes": {

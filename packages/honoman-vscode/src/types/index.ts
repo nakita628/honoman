@@ -22,13 +22,16 @@ export type StructuredOutput = Output & {
   readonly headers: { readonly [k: string]: string }
 }
 
+/** A name and its value: a query parameter, a header. */
+export type Pair = readonly [key: string, value: string]
+
 /** The values of a request form. */
 export type Form = {
   readonly method: string
-  /** The request path, query string included. */
+  /** The request path, without its query. */
   readonly path: string
-  /** One `Name: value` per line. */
-  readonly headers: string
+  readonly query: readonly Pair[]
+  readonly headers: readonly Pair[]
   readonly body: string
   /** The Hono app file, the last argument of `hono request`. */
   readonly file: string
@@ -46,3 +49,17 @@ export type RunResult = {
    */
   readonly time: number
 }
+
+/** What the extension tells the panel. */
+export type PanelMessage =
+  | { readonly type: 'load'; readonly form: Form }
+  /** The result of the last run, or `undefined` for a block that has not run yet. */
+  | { readonly type: 'result'; readonly result: RunResult | undefined }
+  | { readonly type: 'busy'; readonly busy: boolean }
+
+/** What the panel tells the extension. */
+export type HostMessage =
+  /** The panel has loaded and asks for its state. */
+  | { readonly type: 'ready' }
+  | { readonly type: 'copy'; readonly text: string }
+  | { readonly type: 'send'; readonly form: Form }
