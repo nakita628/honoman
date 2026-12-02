@@ -10,6 +10,9 @@
       // The entries of `pack` in vite.config.ts: what `main` loads once it is built, and the
       // script of the panel.
       "entry": ["src/extension.ts", "src/webview/index.tsx"],
+      // The display e2e/vscode.test.ts starts on a machine that has none: a program of the
+      // system, not of a package.
+      "ignoreBinaries": ["Xvfb"],
     },
     "examples/todo": {
       // The app the `hono request` blocks of api.md name.

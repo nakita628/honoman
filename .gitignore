@@ -4,3 +4,5 @@ node_modules
 dist
 coverage
 *.vsix
+.vscode-test
+e2e/.failures

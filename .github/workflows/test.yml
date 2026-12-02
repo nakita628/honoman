@@ -34,7 +34,9 @@ jobs:
       # is pinned to, with the libraries it needs.
       - run: vp exec --filter ./packages/honoman-vscode -- playwright-core install --with-deps chromium-headless-shell
 
-      # The other tests run `hono request` against examples/todo.
+      # The other tests run `hono request` against examples/todo, and the extension in a real
+      # VS Code (e2e/vscode.test.ts), which the test downloads and gives a display (Xvfb is on
+      # the hosted runner).
       - run: vp run --filter ./packages/honoman-vscode test
 
       - run: vp run check
