@@ -21,9 +21,6 @@ Both appear above each block, in the editor and in the Markdown preview.
 While a request is on its way, **Send** in the panel is **Cancel**. A command that takes longer
 than `honoman.timeout` (30 seconds unless set, `0` to wait for ever) is stopped.
 
-While a request is on its way, **Send** in the panel is **Cancel**. A command that takes longer
-than `honoman.timeout` (30 seconds unless set, `0` to wait for ever) is stopped.
-
 ## Requirements
 
 [`@hono/cli`](https://github.com/honojs/cli) installed in the project the Markdown file belongs to.
