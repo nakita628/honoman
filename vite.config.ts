@@ -8,7 +8,7 @@ export default defineConfig({
   // `fmt.ignorePatterns` is inherited too, so only patterns that mean the same from any
   // workspace (`**/…`) belong here.
   fmt: {
-    // release-please writes the changelog in its own Markdown style and rewrites it on every
+    // Changesets writes the changelog in its own Markdown style and adds to it on every
     // release.
     ignorePatterns: ['**/CHANGELOG.md'],
     printWidth: 100,
