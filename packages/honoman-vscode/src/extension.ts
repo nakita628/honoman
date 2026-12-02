@@ -3,7 +3,7 @@
 import type { ExtensionContext, TextDocument } from 'vscode'
 import { CodeLens, commands, languages, Range, Uri, window } from 'vscode'
 
-import { cancel, edit, send } from './panel/index.js'
+import { cancel, edit, onDidChangeCodeLenses, send } from './panel/index.js'
 import { handleUri, previewPlugin } from './preview/index.js'
 import { findHonoRequestBlocks } from './utils/index.js'
 
@@ -19,7 +19,10 @@ function provideCodeLenses(doc: TextDocument) {
 
 export function activate(context: ExtensionContext) {
   context.subscriptions.push(
-    languages.registerCodeLensProvider({ language: 'markdown' }, { provideCodeLenses }),
+    languages.registerCodeLensProvider(
+      { language: 'markdown' },
+      { provideCodeLenses, onDidChangeCodeLenses },
+    ),
     commands.registerCommand('honoman.send', async (uri: unknown, line: unknown) => {
       if (uri instanceof Uri && typeof line === 'number') await send(uri, line)
     }),

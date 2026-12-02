@@ -6,6 +6,7 @@ import path from 'node:path'
 import type { Webview, WebviewPanel } from 'vscode'
 import {
   env,
+  EventEmitter,
   ProgressLocation,
   Range,
   Uri,
@@ -41,6 +42,16 @@ type Target = {
 let panel: WebviewPanel | undefined = undefined
 let target: Target | undefined = undefined
 let busy = false
+
+// VS Code stops refreshing the CodeLens of an editor that loses the focus, and draws the ones
+// it remembers, which cannot be clicked, until the focus comes back: with the focus in the
+// panel, ▶ Send above a block took two clicks. A provider that says its CodeLens changed is
+// asked again whatever has the focus, so the panel says so when it takes it.
+// oxlint-disable-next-line unicorn/prefer-event-target -- `EventEmitter` of VS Code, whose `event` is what a CodeLens provider is given, not the one of Node
+const lensesStale = new EventEmitter<void>()
+
+/** Fires when the CodeLens of the editor has to be asked for again. */
+export const onDidChangeCodeLenses = lensesStale.event
 // What stops the request that is on its way: Cancel, or `honoman.timeout`.
 let stopper: AbortController | undefined = undefined
 
@@ -153,6 +164,8 @@ async function onMessage(value: unknown) {
     post({ type: 'load', form: target.form })
     post({ type: 'result', result: target.result })
     post({ type: 'busy', busy })
+    // The panel has loaded: whatever opening it did to the editor beside it is over.
+    lensesStale.fire()
     return
   }
   if (message.type === 'cancel') {
@@ -193,6 +206,9 @@ function createPanel(focus: boolean) {
     panel = undefined
     // Nobody is left to read the response.
     cancel()
+  })
+  created.onDidChangeViewState(() => {
+    lensesStale.fire()
   })
   created.webview.onDidReceiveMessage((message: unknown) => {
     void onMessage(message)

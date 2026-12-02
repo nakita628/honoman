@@ -147,6 +147,10 @@ describe('the extension in VS Code', { retry: 2 }, () => {
       await inVscode('rewrite', path.join(example, 'api.md'), async (page) => {
         await lens(page, 'Edit').click(SLOW)
         const panel = webviewOf(page)
+        await panel.locator('input[aria-label=Path]').click(SLOW)
+        // ✎ Edit moved the focus to the panel. The CodeLens of the editor is still one that
+        // can be clicked (a link): VS Code would leave it as text until the focus came back.
+        await lens(page, 'Send').waitFor(SLOW)
         await panel.locator('input[aria-label=Path]').fill('/api/todos/1', SLOW)
         await panel.locator('.bar button', { hasText: 'Send' }).click()
         await panel.locator('.status').waitFor(SLOW)
@@ -171,9 +175,8 @@ describe('the extension in VS Code', { retry: 2 }, () => {
         await panel.locator('.bar button', { hasText: 'Send' }).waitFor(SLOW)
         expect(await panel.locator('.response .cm-content').innerText()).toBe('Cancelled.')
         // From the CodeLens again: Send of the panel writes the command anew from its form, and
-        // the `sleep` after it is not part of the form. While the panel has the focus VS Code
-        // draws a CodeLens as text that cannot be clicked, so the editor is clicked first.
-        await page.locator('.monaco-editor .view-lines').first().click()
+        // the `sleep` after it is not part of the form. The focus is in the panel, where
+        // Cancel was clicked: the CodeLens of the editor beside it still takes the click.
         await lens(page, 'Send').click()
         await panel.locator('.bar button', { hasText: 'Cancel' }).waitFor(SLOW)
         await panel.locator('.bar button', { hasText: 'Send' }).waitFor(SLOW)
