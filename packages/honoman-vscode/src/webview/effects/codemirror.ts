@@ -10,6 +10,7 @@ import { tags } from '@lezer/highlight'
 import { basicSetup, EditorView } from 'codemirror'
 
 import { jsonKeys } from '../state.js'
+import { pageNonce } from './host.js'
 
 // The colors of the VS Code theme, so the editor follows a change of theme with no reload.
 const theme = EditorView.theme({
@@ -116,6 +117,7 @@ export function mountBody(parent: Element, onChange: (filled: boolean) => void) 
   const view = new EditorView({
     parent,
     extensions: [
+      EditorView.cspNonce.of(pageNonce()),
       bodySize,
       shared,
       json(),
@@ -150,7 +152,13 @@ export function mountViewer(parent: Element) {
   const language = new Compartment()
   const view = new EditorView({
     parent,
-    extensions: [viewerLook, shared, EditorState.readOnly.of(true), language.of([])],
+    extensions: [
+      EditorView.cspNonce.of(pageNonce()),
+      viewerLook,
+      shared,
+      EditorState.readOnly.of(true),
+      language.of([]),
+    ],
   })
   return {
     show: (text: string, lang: 'json' | 'text') => {

@@ -114,6 +114,9 @@ export default defineConfig({
     // Every request is a `hono request` subprocess that builds the example app first; under
     // a parallel run the 5s default is contention, not a hung test.
     testTimeout: 60_000,
+    // One file at a time: a Chromium and a VS Code beside the builds of `hono request` are
+    // more than a container has memory for, and the page that loses is one that crashes.
+    fileParallelism: false,
     coverage: {
       // The half that only computes, which a test reaches with no VS Code and no browser.
       // What acts is tested by running it: core against examples/todo, the panel in e2e.

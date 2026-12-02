@@ -40,7 +40,10 @@ function lens(page: Page, title: string) {
   return page.locator('.codelens-decoration a', { hasText: title }).first()
 }
 
-describe('the extension in VS Code', () => {
+// Tried again when it fails: about one run in five, the window of VS Code itself crashes in a
+// container ("Target crashed"), whatever the test was doing.
+// oxlint-disable-next-line jest/valid-describe-callback -- the options of vitest go between the name and the callback, which the rule of jest does not know
+describe('the extension in VS Code', { retry: 2 }, () => {
   let executable = ''
   let display: ChildProcess | undefined = undefined
 
@@ -76,6 +79,8 @@ describe('the extension in VS Code', () => {
       args: [
         '--no-sandbox',
         '--disable-gpu',
+        // In a container /dev/shm is small, and a window that runs out of it crashes.
+        '--disable-dev-shm-usage',
         '--disable-updates',
         '--skip-welcome',
         '--skip-release-notes',
@@ -95,12 +100,20 @@ describe('the extension in VS Code', () => {
       try {
         await use(page)
       } catch (error) {
-        await fsp.mkdir(FAILURES, { recursive: true })
-        await page.screenshot({ path: path.join(FAILURES, `${name}.png`) })
+        try {
+          await fsp.mkdir(FAILURES, { recursive: true })
+          await page.screenshot({ path: path.join(FAILURES, `${name}.png`) })
+        } catch {
+          // A window that crashed has nothing to draw: the error of the test is the one to show.
+        }
         throw error
       }
     } finally {
-      await app.close()
+      // Stopped, not closed: a window with a file that was changed and not saved asks before
+      // it closes, and nobody is there to answer.
+      const closed = app.waitForEvent('close')
+      app.process().kill('SIGKILL')
+      await closed
       // VS Code is still writing its caches for a moment after its window is closed.
       await fsp.rm(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
     }
@@ -117,6 +130,11 @@ describe('the extension in VS Code', () => {
         expect(await panel.locator('.response .cm-content').innerText()).toBe('Honoman example')
         expect(await panel.locator('select').inputValue()).toBe('GET')
         expect(await panel.locator('input[aria-label=Path]').inputValue()).toBe('/')
+        // The styles of the panel got past the Content-Security-Policy: without them the page
+        // has the padding VS Code gives it (0 20px).
+        expect(await panel.locator('body').evaluate((body) => getComputedStyle(body).padding)).toBe(
+          '12px 16px',
+        )
         expect(await page.locator('.tab', { hasText: 'Honoman: api.md:13' }).count()).toBe(1)
       })
     },

@@ -80,7 +80,9 @@ describe('the panel in a browser', () => {
   beforeAll(async () => {
     html = await fsp.readFile(path.join(root, 'src/webview/index.html'), 'utf8')
     script = await fsp.readFile(path.join(root, 'dist/webview.iife.js'), 'utf8')
-    browser = await chromium.launch()
+    // In a container /dev/shm is small, and a page that runs out of it crashes: the long
+    // response did, while the VS Code of the other e2e test was running.
+    browser = await chromium.launch({ args: ['--disable-dev-shm-usage'] })
   })
 
   afterAll(async () => {

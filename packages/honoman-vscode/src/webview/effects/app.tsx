@@ -62,7 +62,7 @@ function handleCopy(text: string) {
  * The panel, alive: the one component that reads the store, and where the pure `Panel` is
  * given its handlers and its two editors.
  */
-export function App() {
+export function App({ nonce }: { readonly nonce: string }) {
   const state = usePanel()
   const form = useRef<HTMLFormElement>(null)
   const body = useRef<BodyHandle>(null)
@@ -95,6 +95,7 @@ export function App() {
     <Panel
       state={state}
       styles={styles}
+      nonce={nonce}
       formRef={form}
       bodyEditor={bodyEditor}
       viewer={viewer}

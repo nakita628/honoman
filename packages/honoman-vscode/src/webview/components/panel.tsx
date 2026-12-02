@@ -27,6 +27,8 @@ type PanelHandlers = RowHandlers & {
 type Props = PanelHandlers & {
   readonly state: State
   readonly styles: string
+  /** What lets the styles past the Content-Security-Policy of the page. */
+  readonly nonce: string
   readonly formRef: Ref<HTMLFormElement>
   /** The two editors, which act on the page and so are made outside. */
   readonly bodyEditor: ReactNode
@@ -62,7 +64,7 @@ export function Panel(props: Props) {
   )
   return (
     <>
-      <style>{props.styles}</style>
+      <style nonce={props.nonce}>{props.styles}</style>
       <form ref={formRef} onSubmit={handleSubmit}>
         <Bar
           method={state.method}

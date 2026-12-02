@@ -17,7 +17,7 @@ import { createRoot } from 'react-dom/client'
 import { read } from '../guard/index.js'
 import { PanelMessageSchema } from '../schema/index.js'
 import { App } from './effects/app.js'
-import { post } from './effects/host.js'
+import { pageNonce, post } from './effects/host.js'
 import { dispatch } from './effects/store.js'
 
 // Every message of the extension is a change of the state.
@@ -27,7 +27,7 @@ globalThis.addEventListener('message', (event: MessageEvent<unknown>) => {
 })
 
 const root = document.querySelector('#root')
-if (root) createRoot(root).render(<App />)
+if (root) createRoot(root).render(<App nonce={pageNonce()} />)
 
 // The extension answers with the form and the result of the block.
 post({ type: 'ready' })
