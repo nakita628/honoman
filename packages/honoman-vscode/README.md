@@ -1,3 +1,5 @@
+![img](https://raw.githubusercontent.com/nakita628/honoman/refs/heads/main/assets/icon/honoman.png)
+
 # Honoman
 
 > **Unofficial.** Not a Hono project.
