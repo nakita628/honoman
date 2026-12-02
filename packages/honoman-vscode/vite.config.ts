@@ -114,6 +114,15 @@ export default defineConfig({
     // Every request is a `hono request` subprocess that builds the example app first; under
     // a parallel run the 5s default is contention, not a hung test.
     testTimeout: 60_000,
+    coverage: {
+      // The half that only computes, which a test reaches with no VS Code and no browser.
+      // What acts is tested by running it: core against examples/todo, the panel in e2e.
+      include: ['src/utils/**', 'src/guard/**', 'src/schema/**', 'src/webview/state.ts'],
+      exclude: ['**/*.test.ts'],
+      reporter: ['text', 'text-summary'],
+      // Where it stands, rounded down: a function no test calls fails the run.
+      thresholds: { statements: 99, branches: 90, functions: 100, lines: 99 },
+    },
   },
   lint: {
     ...lint,
