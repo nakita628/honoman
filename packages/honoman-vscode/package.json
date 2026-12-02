@@ -28,7 +28,7 @@
     "check": "vp check",
     "fix": "vp check --fix",
     "package": "vp pack && node scripts/package.ts",
-    "test": "vp test"
+    "test": "vp pack && vp test"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -44,6 +44,7 @@
     "@types/vscode": "~1.80.0",
     "@vscode/vsce": "^4.1.1",
     "codemirror": "^6.0.2",
+    "playwright-core": "1.65.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tinyexec": "^1.4.0",

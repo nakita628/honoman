@@ -30,7 +30,11 @@ jobs:
 
       - run: vp install --frozen-lockfile
 
-      # The tests run `hono request` against examples/todo.
+      # The panel is tested in a real Chromium (e2e/panel.test.ts): the build playwright-core
+      # is pinned to, with the libraries it needs.
+      - run: vp exec --filter ./packages/honoman-vscode -- playwright-core install --with-deps chromium-headless-shell
+
+      # The other tests run `hono request` against examples/todo.
       - run: vp run --filter ./packages/honoman-vscode test
 
       - run: vp run check

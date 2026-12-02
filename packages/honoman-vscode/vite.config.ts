@@ -108,7 +108,8 @@ export default defineConfig({
     },
   ],
   test: {
-    include: ['src/**/*.test.ts'],
+    // e2e: the panel in a browser, which needs the bundle (`pnpm test` builds it first).
+    include: ['src/**/*.test.ts', 'e2e/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
     // Every request is a `hono request` subprocess that builds the example app first; under
     // a parallel run the 5s default is contention, not a hung test.
@@ -158,6 +159,11 @@ export default defineConfig({
         // A test hands its helpers the schemas of valibot, which are not declared readonly.
         files: ['src/**/*.test.ts'],
         rules: { 'typescript/prefer-readonly-parameter-types': 'off' },
+      },
+      {
+        // The callbacks a test hands to the page run in the browser.
+        files: ['e2e/**'],
+        env: { browser: true },
       },
     ],
   },
