@@ -1,0 +1,69 @@
+name: Release
+
+# Changesets on every push to main, with the Marketplace reached through OIDC trusted publishing,
+# so no Marketplace token is stored in the repository.
+#
+# - While .changeset/ holds changesets, changesets/action opens (or updates) a "Version Packages"
+#   pull request that runs `pnpm changeset:version`: the new version and its CHANGELOG.md entry.
+# - Once that pull request is merged and no changesets are left, it runs `pnpm release`:
+#   `changeset publish` tags the extension (it is private: nothing goes to npm), then the
+#   extension is built, packaged, and published to the VS Code Marketplace with
+#   `vsce publish --oidc --skip-duplicate` when its version is new. The action then pushes the
+#   tag and creates a GitHub release for it, through the GitHub API.
+#
+# Trusted publishing has to be configured for repository nakita628/honoman and workflow
+# release.yml, with no environment (the job below runs without a GitHub environment, so the
+# Environment field stays empty):
+# - Visual Studio Marketplace: https://marketplace.visualstudio.com/manage → the `nakita628`
+#   publisher → Trusted Publishing → Create (Policy name `Release workflow`, Repository owner
+#   `nakita628`, Repository `honoman`, Workflow `release.yml`, Environment left empty). See
+#   https://code.visualstudio.com/api/working-with-extensions/publishing-extension
+#   The Marketplace credential lasts 15 minutes.
+
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # Push the version branch and the release tags, and create GitHub releases.
+      contents: write
+      # Open and update the "Version Packages" pull request.
+      pull-requests: write
+      # The OIDC token that the Marketplace exchanges for a short-lived publish credential.
+      id-token: write
+    steps:
+      # changesets/action pushes the version commit and the tags through the GitHub API with its
+      # own `github-token`, so the checkout keeps no credentials.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version: '24'
+          cache: true
+
+      - run: vp install --frozen-lockfile
+
+      # setup-vp puts `vp` on PATH, not `pnpm`; `vp run` runs the root scripts with both available,
+      # which `changeset publish` and the extension's publish script need.
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          version-script: vp run changeset:version
+          publish-script: vp run release
+          pr-title: 'chore: version packages'
+          commit-message: 'chore: version packages'
+        env:
+          # @changesets/changelog-github reads pull requests and authors with it.
+          GITHUB_TOKEN: ${{ github.token }}

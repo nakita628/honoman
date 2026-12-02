@@ -1,1 +1,1 @@
-# honoman
+packages/honoman-vscode/README.md

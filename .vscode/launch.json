@@ -1,0 +1,17 @@
+{
+  // F5 opens examples/todo in a second VS Code that runs the extension from dist, built first.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Honoman",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/packages/honoman-vscode",
+        "${workspaceFolder}/examples/todo"
+      ],
+      "outFiles": ["${workspaceFolder}/packages/honoman-vscode/dist/**/*.cjs"],
+      "preLaunchTask": "honoman: build"
+    }
+  ]
+}

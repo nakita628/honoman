@@ -1,0 +1,31 @@
+{
+  "name": "honoman-monorepo",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "deps": "rm -rf node_modules pnpm-lock.yaml && pnpm install",
+    "build": "vp run -r build",
+    "check": "vp fmt --check && vp run -r check && pnpm lint",
+    "fix": "vp fmt && vp run -r check --fix",
+    "lint": "pnpm lint:actions && pnpm knip",
+    "knip": "knip --treat-config-hints-as-errors",
+    "lint:actions": "pnpm lint:actions:syntax && pnpm lint:actions:security",
+    "lint:actions:syntax": "sh -c 'if command -v actionlint >/dev/null; then actionlint; elif [ -n \"$LINT_ACTIONS_REQUIRED\" ]; then echo \"actionlint is not installed\"; exit 1; else echo \"actionlint is not installed (pipx install actionlint-py); the Lint workflow runs it\"; fi'",
+    "lint:actions:security": "sh -c 'if command -v zizmor >/dev/null; then zizmor .github/workflows; elif [ -n \"$LINT_ACTIONS_REQUIRED\" ]; then echo \"zizmor is not installed\"; exit 1; else echo \"zizmor is not installed (pipx install zizmor); the Lint workflow runs it\"; fi'",
+    "test": "vp run -r test",
+    "changeset": "changeset",
+    "changeset:version": "changeset version && vp fmt",
+    "release": "changeset publish && pnpm --filter honoman run publish:marketplace"
+  },
+  "devDependencies": {
+    "@changesets/changelog-github": "1.0.1",
+    "@changesets/cli": "3.0.3",
+    "knip": "^6.47.0",
+    "vite-plus": "1.5.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

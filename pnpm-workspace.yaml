@@ -1,0 +1,17 @@
+packages:
+  - examples/*
+  - packages/*
+# What more than one workspace package depends on takes its version from this catalog
+# (`"catalog:"`), so the example app and the extension build and run against the same release.
+catalog:
+  '@hono/cli': ^0.1.11
+  '@types/node': ^24.19.4
+  hono: ^4.13.23
+  typescript: ^7.0.2
+allowBuilds:
+  # @hono/cli bundles the app with esbuild, whose postinstall picks the binary for the
+  # platform.
+  esbuild: true
+  # Downloads the binary that signs a package for the Marketplace. `vsce package` does not
+  # sign, so it never runs.
+  '@vscode/vsce-sign': false

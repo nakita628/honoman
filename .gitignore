@@ -1,0 +1,8 @@
+.DS_Store
+node_modules
+.pnpm-store
+dist
+coverage
+*.vsix
+.vscode-test
+e2e/.failures

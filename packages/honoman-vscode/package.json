@@ -1,0 +1,88 @@
+{
+  "name": "honoman",
+  "displayName": "Honoman",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Unofficial: not a Hono project. Run the `hono request` code blocks of a Markdown file from the editor and the preview, and read the response in a side panel.",
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "hono",
+    "markdown",
+    "request"
+  ],
+  "bugs": {
+    "url": "https://github.com/nakita628/honoman/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nakita628/honoman.git"
+  },
+  "publisher": "nakita628",
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "package": "vp pack && node scripts/package.ts",
+    "test": "vp pack && vp test --coverage",
+    "publish:marketplace": "vp pack && node scripts/package.ts && vsce publish --oidc --skip-duplicate --packagePath honoman-$npm_package_version.vsix"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@lezer/highlight": "^1.2.5",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "catalog:",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "~1.80.0",
+    "@vitest/coverage-v8": "5.1.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "codemirror": "^6.0.2",
+    "playwright-core": "1.65.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tinyexec": "^1.4.0",
+    "typescript": "catalog:",
+    "valibot": "^1.5.0",
+    "zustand": "^5.1.0"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "honoman.send",
+        "title": "Honoman: Send"
+      },
+      {
+        "command": "honoman.edit",
+        "title": "Honoman: Edit"
+      }
+    ],
+    "configuration": {
+      "title": "Honoman",
+      "properties": {
+        "honoman.timeout": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "description": "How many seconds a request may take before its command is stopped. 0 waits for ever."
+        }
+      }
+    },
+    "markdown.markdownItPlugins": true
+  },
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "engines": {
+    "vscode": "^1.80.0"
+  }
+}

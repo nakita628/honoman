@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // Knip finds unused files, dependencies and exports (`pnpm knip`, also part of `pnpm lint`).
+  // Everything below is something the import graph cannot see: a file a CLI reads by name, a
+  // package only a command in a Markdown file runs. An entry here needs its reason beside
+  // it; code that is simply unused is deleted instead.
+  "workspaces": {
+    ".": {},
+    "packages/honoman-vscode": {
+      // The entries of `pack` in vite.config.ts: what `main` loads once it is built, and the
+      // script of the panel.
+      "entry": ["src/extension.ts", "src/webview/index.tsx"],
+      // The display e2e/vscode.test.ts starts on a machine that has none: a program of the
+      // system, not of a package.
+      "ignoreBinaries": ["Xvfb"],
+    },
+    "examples/todo": {
+      // The app the `hono request` blocks of api.md name.
+      "entry": ["src/index.ts"],
+      "ignoreDependencies": [
+        // Provides `hono`, which the blocks of api.md run; no script names it.
+        "@hono/cli",
+      ],
+    },
+  },
+}

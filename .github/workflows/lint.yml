@@ -1,0 +1,47 @@
+name: Lint
+
+# The gates that need no build, as `pnpm lint` runs them locally: the workflows themselves
+# (actionlint for the syntax, zizmor for the security posture) and knip for unused files,
+# dependencies and exports (knip.jsonc). actionlint and zizmor are installed first, and
+# LINT_ACTIONS_REQUIRED turns the script's "not installed" note into a failure — here only:
+# Test reaches the same script through `vp run check` and skips them, as a machine without
+# the tools does.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+env:
+  LINT_ACTIONS_REQUIRED: '1'
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version: '24'
+          cache: true
+
+      - run: vp install --frozen-lockfile
+
+      # Neither tool is an npm dependency, so the versions are pinned here by hand. pipx is on
+      # the hosted runner.
+      - run: pipx install zizmor==1.30.0
+      - run: pipx install actionlint-py==1.7.12.24
+
+      # setup-vp puts `vp` on PATH, not `pnpm`; `vp run` hands its bundled pnpm to the script.
+      - run: vp run lint
