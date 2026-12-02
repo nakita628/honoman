@@ -16,7 +16,7 @@ hono request -X POST -P /api/todos \
 ````
 
 - **▶ Send** runs the block and shows the response in a side panel.
-- **✎ Edit** opens the request as a form. Sending from the form rewrites the block.
+- **✎ Edit** opens the request as a form. Sending from the form runs it as the form reads; the Markdown file is not changed.
 
 Both appear above each block, in the editor and in the Markdown preview.
 

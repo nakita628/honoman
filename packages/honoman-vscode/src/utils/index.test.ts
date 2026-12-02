@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { Form } from '../types/index.js'
 import {
   buildCommand,
-  codeRange,
   findHonoRequestBlocks,
   isRequestFence,
   joinPath,
@@ -530,31 +529,6 @@ describe('toJsonCommand', () => {
     expect(toJsonCommand("hono request -H 'X-Flag: -i' src/index.ts")).toBe(
       "hono request -J -H 'X-Flag: -i' src/index.ts",
     )
-  })
-})
-
-describe('codeRange', () => {
-  const text = ['# Todo', '', '```bash', 'hono request -P /a src/index.ts', '```', ''].join('\n')
-
-  it('is the lines between the fences of the block that has the code', () => {
-    expect(codeRange(text, 'hono request -P /a src/index.ts')).toStrictEqual({
-      startLine: 3,
-      endLine: 3,
-      endColumn: 31,
-    })
-  })
-
-  it('spans every line of a command written over several', () => {
-    const code = 'hono request \\\n  -P /a \\\n  src/index.ts'
-    expect(codeRange(['```bash', code, '```'].join('\r\n'), code)).toStrictEqual({
-      startLine: 1,
-      endLine: 3,
-      endColumn: 14,
-    })
-  })
-
-  it('is undefined when no block has the code any more', () => {
-    expect(codeRange(text, 'hono request -P /b src/index.ts')).toBeUndefined()
   })
 })
 

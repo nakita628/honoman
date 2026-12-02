@@ -2,8 +2,8 @@
 // through the window as a person would (Playwright attaches to the Electron of VS Code).
 //
 // This is the test of everything the other tests stand in for: the CodeLens, the panel as a
-// webview of VS Code under its Content-Security-Policy, the rewrite of the Markdown file, the
-// preview, and stopping a command.
+// webview of VS Code under its Content-Security-Policy, the form of ✎ Edit, the preview, and
+// stopping a command.
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import fsp from 'node:fs/promises'
@@ -142,9 +142,9 @@ describe('the extension in VS Code', { retry: 2 }, () => {
   )
 
   it(
-    'rewrites the block of the Markdown file to the form that was sent',
+    'sends the form of ✎ Edit and leaves the Markdown file as it was',
     async () => {
-      await inVscode('rewrite', path.join(example, 'api.md'), async (page) => {
+      await inVscode('edit', path.join(example, 'api.md'), async (page) => {
         await lens(page, 'Edit').click(SLOW)
         const panel = webviewOf(page)
         await panel.locator('input[aria-label=Path]').click(SLOW)
@@ -158,8 +158,9 @@ describe('the extension in VS Code', { retry: 2 }, () => {
         expect(await panel.locator('.response .cm-content').innerText()).toBe(
           '{\n  "id": "1",\n  "title": "Write a Hono middleware",\n  "completed": false\n}',
         )
-        // The file is changed in the editor, not saved: the line of the path now reads the new one.
-        await page.locator('.view-line', { hasText: '-P /api/todos/1' }).first().waitFor(SLOW)
+        // The block of the Markdown file is not rewritten to what was sent: the file has no
+        // change to save.
+        expect(await page.locator('.tab.dirty').count()).toBe(0)
       })
     },
     TEST_TIMEOUT,
@@ -174,7 +175,7 @@ describe('the extension in VS Code', { retry: 2 }, () => {
         await panel.locator('.bar button', { hasText: 'Cancel' }).click(SLOW)
         await panel.locator('.bar button', { hasText: 'Send' }).waitFor(SLOW)
         expect(await panel.locator('.response .cm-content').innerText()).toBe('Cancelled.')
-        // From the CodeLens again: Send of the panel writes the command anew from its form, and
+        // From the CodeLens again: Send of the panel makes the command anew from its form, and
         // the `sleep` after it is not part of the form. The focus is in the panel, where
         // Cancel was clicked: the CodeLens of the editor beside it still takes the click.
         await lens(page, 'Send').click()
