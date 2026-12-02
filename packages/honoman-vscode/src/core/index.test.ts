@@ -35,6 +35,25 @@ describe('exec', () => {
   })
 })
 
+describe('exec with a signal', () => {
+  it('stops the command and what it started, and returns what was printed until then', async () => {
+    const controller = new AbortController()
+    setTimeout(() => {
+      controller.abort('cancel')
+    }, 300)
+    const started = Date.now()
+    // `sleep` is a child of bash: stopping bash alone would wait for it.
+    await expect(exec('echo start; sleep 30; echo end', example, controller.signal)).resolves.toBe(
+      'start\n',
+    )
+    expect(Date.now() - started).toBeLessThan(5000)
+  })
+
+  it('does not run a command whose signal has fired already', async () => {
+    await expect(exec('sleep 1; echo ran', example, AbortSignal.abort('cancel'))).resolves.toBe('')
+  })
+})
+
 describe('runBlock', () => {
   it('adds -J for the run, to read the status and the headers', async () => {
     const { response, time } = await runBlock('hono request -P /api/todos/1 src/index.ts', example)

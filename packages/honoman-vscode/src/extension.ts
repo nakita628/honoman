@@ -3,7 +3,7 @@
 import type { ExtensionContext, TextDocument } from 'vscode'
 import { CodeLens, commands, languages, Range, Uri, window } from 'vscode'
 
-import { edit, send } from './panel/index.js'
+import { cancel, edit, send } from './panel/index.js'
 import { handleUri, previewPlugin } from './preview/index.js'
 import { findHonoRequestBlocks } from './utils/index.js'
 
@@ -30,4 +30,9 @@ export function activate(context: ExtensionContext) {
   )
   // Called by VS Code through `markdown.markdownItPlugins` of package.json.
   return { extendMarkdownIt: previewPlugin(context.extension.id) }
+}
+
+/** A request that is on its way when the extension stops does not outlive it. */
+export function deactivate() {
+  cancel()
 }

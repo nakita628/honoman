@@ -34,21 +34,49 @@ export async function projectRoot(file: string, stop = path.parse(file).root) {
   }
 }
 
+/** Stops a command and everything it started. */
+function stopGroup(pid: number | undefined) {
+  if (pid === undefined) return
+  try {
+    // A negative id is the process group: the command leads one of its own (`detached`).
+    process.kill(-pid, 'SIGTERM')
+  } catch {
+    // It has ended already.
+  }
+}
+
 /**
  * Runs a command with bash in `cwd`. tinyexec puts `node_modules/.bin` of `cwd` first in
  * PATH, so a project that has `@hono/cli` installed needs no global `hono`.
  *
  * The result is the standard output, or the standard error when nothing was printed (the
  * command was not found, the app did not build).
+ *
+ * `signal` stops the command, and the app it started with it: stopping bash alone would
+ * leave the app running, and this waiting for an output that never closes. What was printed
+ * until then is the result.
  */
-export async function exec(code: string, cwd: string) {
+export async function exec(code: string, cwd: string, signal?: AbortSignal) {
+  const running = spawnCommand('bash', ['-c', code], {
+    nodeOptions: {
+      cwd,
+      env: { NO_COLOR: '1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+    },
+  })
+  const stop = () => {
+    stopGroup(running.pid)
+  }
+  signal?.addEventListener('abort', stop, { once: true })
+  if (signal?.aborted) stop()
   try {
-    const { stdout, stderr } = await spawnCommand('bash', ['-c', code], {
-      nodeOptions: { cwd, env: { NO_COLOR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] },
-    })
+    const { stdout, stderr } = await running
     return stdout.trim() === '' ? stderr : stdout
   } catch (error) {
     return String(error)
+  } finally {
+    signal?.removeEventListener('abort', stop)
   }
 }
 
@@ -59,10 +87,14 @@ export async function exec(code: string, cwd: string) {
  * Markdown is not changed. A command with an option that changes what is printed (`-i`,
  * `-o`, ...) runs as it is written.
  */
-export async function runBlock(code: string, cwd: string): Promise<RunResult> {
+export async function runBlock(
+  code: string,
+  cwd: string,
+  signal?: AbortSignal,
+): Promise<RunResult> {
   const jsonCommand = toJsonCommand(code)
   const started = Date.now()
-  const output = await exec(jsonCommand ?? code, cwd)
+  const output = await exec(jsonCommand ?? code, cwd, signal)
   const time = Date.now() - started
   return { response: readOutput(output, jsonCommand !== undefined, STATUS_CODES), time }
 }

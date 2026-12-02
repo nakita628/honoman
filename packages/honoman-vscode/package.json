@@ -63,6 +63,17 @@
         "title": "Honoman: Edit"
       }
     ],
+    "configuration": {
+      "title": "Honoman",
+      "properties": {
+        "honoman.timeout": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "description": "How many seconds a request may take before its command is stopped. 0 waits for ever."
+        }
+      }
+    },
     "markdown.markdownItPlugins": true
   },
   "activationEvents": [

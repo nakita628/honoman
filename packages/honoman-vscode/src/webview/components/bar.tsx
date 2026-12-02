@@ -15,9 +15,19 @@ type Props = {
   readonly onPathChange: (path: string) => void
   /** Path was left: a `?a=1` typed into it moves to the Query table. */
   readonly onPathBlur: () => void
+  /** Stops the request that is on its way. */
+  readonly onCancel: () => void
 }
 
-function BarView({ method, path, busy, onMethodChange, onPathChange, onPathBlur }: Props) {
+function BarView({
+  method,
+  path,
+  busy,
+  onMethodChange,
+  onPathChange,
+  onPathBlur,
+  onCancel,
+}: Props) {
   const handleMethodChange = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
       onMethodChange(event.target.value)
@@ -47,9 +57,16 @@ function BarView({ method, path, busy, onMethodChange, onPathChange, onPathBlur 
         onChange={handlePathChange}
         onBlur={onPathBlur}
       />
-      <button className="primary" type="submit" disabled={busy}>
-        {busy ? 'Sending…' : 'Send'}
-      </button>
+      {/* Two buttons, not one that changes: a click on Send must not land on Cancel. */}
+      {busy ? (
+        <button key="cancel" className="secondary" type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      ) : (
+        <button key="send" className="primary" type="submit">
+          Send
+        </button>
+      )}
     </div>
   )
 }

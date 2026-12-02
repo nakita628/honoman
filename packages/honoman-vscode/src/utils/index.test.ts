@@ -15,6 +15,7 @@ import {
   previewLinks,
   readOutput,
   splitPath,
+  stoppedBody,
   toJsonCommand,
   tokenize,
 } from './index.js'
@@ -608,5 +609,17 @@ describe('panelPage', () => {
 describe('panelTitle', () => {
   it('names the file and the line, counted from 1', () => {
     expect(panelTitle('README.md', 11)).toBe('Honoman: README.md:12')
+  })
+})
+
+describe('stoppedBody', () => {
+  it('says the run was cancelled', () => {
+    expect(stoppedBody('cancel', 30)).toBe('Cancelled.')
+  })
+
+  it('says how long was waited, and which setting says so', () => {
+    expect(stoppedBody('timeout', 30)).toBe(
+      'No response after 30 s, so the command was stopped. The setting honoman.timeout says how long to wait (0 is for ever).',
+    )
   })
 })

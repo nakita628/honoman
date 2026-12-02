@@ -179,14 +179,16 @@ describe('the panel in a browser', () => {
     await page.close()
   })
 
-  it('says so while a request is on its way', async () => {
-    const { page, post } = await open()
-    const before = await page.locator('button.primary').textContent()
+  it('offers Cancel in place of Send while a request is on its way', async () => {
+    const { page, sent, post } = await open()
+    expect(await page.locator('.bar button').allTextContents()).toStrictEqual(['Send'])
     await post({ type: 'busy', busy: true })
-    await page.locator('button.primary:disabled').waitFor()
+    await page.locator('.bar button', { hasText: 'Cancel' }).click()
+    await expect.poll(() => sent.length).toBe(2)
+    expect(sent[1]).toStrictEqual({ type: 'cancel' })
     await post({ type: 'busy', busy: false })
-    await page.locator('button.primary:enabled').waitFor()
-    expect(await page.locator('button.primary').textContent()).toBe(before)
+    await page.locator('.bar button', { hasText: 'Send' }).waitFor()
+    expect(await page.locator('.bar button').allTextContents()).toStrictEqual(['Send'])
     await page.close()
   })
 
@@ -291,11 +293,23 @@ describe('the panel in a browser', () => {
     await page.locator('.status').waitFor()
     await page.evaluate(`
       globalThis.honomanMutations = 0
-      new MutationObserver((records) => { globalThis.honomanMutations += records.length }).observe(
-        document.querySelector('.response'),
-        { subtree: true, childList: true, characterData: true, attributes: true },
-      )
+      globalThis.honomanLastMutation = performance.now()
+      new MutationObserver((records) => {
+        globalThis.honomanMutations += records.length
+        globalThis.honomanLastMutation = performance.now()
+      }).observe(document.querySelector('.response'), {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      })
     `)
+    // The viewer goes on drawing for a moment after the status is there (it measures, then
+    // colors): the count starts once the response has been still for a while.
+    await expect
+      .poll(() => page.evaluate<number>('performance.now() - globalThis.honomanLastMutation'))
+      .toBeGreaterThan(400)
+    await page.evaluate('globalThis.honomanMutations = 0')
     await page.locator('input[aria-label=Path]').pressSequentially('/more')
     expect(await page.evaluate<number>('globalThis.honomanMutations')).toBe(0)
     await page.close()

@@ -50,6 +50,10 @@ function handleBodyChange(filled: boolean) {
   dispatch({ type: 'body', filled })
 }
 
+function handleCancel() {
+  post({ type: 'cancel' })
+}
+
 function handleCopy(text: string) {
   post({ type: 'copy', text })
 }
@@ -104,6 +108,7 @@ export function App() {
       onSelectResponseTab={handleSelectResponseTab}
       onFormat={handleFormat}
       onSend={handleSend}
+      onCancel={handleCancel}
       onCopy={handleCopy}
     />
   )

@@ -26,20 +26,23 @@ import {
   panelPage,
   panelTitle,
   parseCommand,
+  stoppedBody,
 } from '../utils/index.js'
 import panelHtml from '../webview/index.html'
 
-/** The block the panel shows. `code` and `result` follow what is sent from it. */
+/** The block the panel shows. `code` and `result` follow what is sent from it (`update`). */
 type Target = {
   readonly uri: Uri
-  code: string
+  readonly code: string
   readonly form: Form
-  result: RunResult | undefined
+  readonly result: RunResult | undefined
 }
 
 let panel: WebviewPanel | undefined = undefined
 let target: Target | undefined = undefined
 let busy = false
+// What stops the request that is on its way: Cancel, or `honoman.timeout`.
+let stopper: AbortController | undefined = undefined
 
 // Where the build puts the scripts, next to the bundle this module is part of: `dist` of the
 // repository, the root of an installed extension.
@@ -48,6 +51,27 @@ const scripts = Uri.file(import.meta.dirname)
 function post(message: PanelMessage) {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- `Webview.postMessage` of VS Code, which takes no origin, not `window.postMessage`
   void panel?.webview.postMessage(message)
+}
+
+/**
+ * A target with `change` made to it. It takes the place of `of` as the block the panel
+ * shows, unless the panel has moved to another block in the meantime.
+ */
+function update(of: Target, change: Partial<Pick<Target, 'code' | 'result'>>): Target {
+  const next = { ...of, ...change }
+  if (target === of) target = next
+  return next
+}
+
+/** Stops the request that is on its way, if there is one. */
+export function cancel() {
+  stopper?.abort('cancel')
+}
+
+/** `honoman.timeout` in seconds: how long a request may take. 0 is for ever. */
+function timeoutSeconds() {
+  const seconds: unknown = workspace.getConfiguration('honoman').get('timeout')
+  return typeof seconds === 'number' && seconds > 0 ? seconds : 0
 }
 
 function setBusy(value: boolean) {
@@ -80,6 +104,15 @@ async function replaceBlock(uri: Uri, code: string, command: string) {
 async function run(current: Target) {
   if (busy) return
   setBusy(true)
+  const controller = new AbortController()
+  stopper = controller
+  const seconds = timeoutSeconds()
+  const timer =
+    seconds > 0
+      ? setTimeout(() => {
+          controller.abort('timeout')
+        }, seconds * 1000)
+      : undefined
   try {
     // The project the Markdown file belongs to. A workspace that is the parent of several
     // projects still runs the command in the project of the file; the search stops at the
@@ -88,14 +121,27 @@ async function run(current: Target) {
       current.uri.fsPath,
       workspace.getWorkspaceFolder(current.uri)?.uri.fsPath,
     )
-    // oxlint-disable-next-line no-param-reassign -- the panel reads the result of its target when it is shown again
-    current.result = await window.withProgress(
+    const ran = await window.withProgress(
       { location: ProgressLocation.Window, title: 'Honoman' },
-      () => runBlock(current.code, cwd),
+      () => runBlock(current.code, cwd, controller.signal),
     )
+    const { signal } = controller
+    // A run that was stopped printed part of a response at most: why it stopped is shown.
+    const result: RunResult = signal.aborted
+      ? {
+          time: ran.time,
+          response: {
+            lang: 'text',
+            body: stoppedBody(signal.reason === 'timeout' ? 'timeout' : 'cancel', seconds),
+          },
+        }
+      : ran
+    const shown = update(current, { result })
     // The result of a block the panel has moved away from is not shown.
-    if (target === current) post({ type: 'result', result: current.result })
+    if (target === shown) post({ type: 'result', result })
   } finally {
+    clearTimeout(timer)
+    stopper = undefined
     setBusy(false)
   }
 }
@@ -109,6 +155,10 @@ async function onMessage(value: unknown) {
     post({ type: 'busy', busy })
     return
   }
+  if (message.type === 'cancel') {
+    cancel()
+    return
+  }
   if (message.type === 'copy') {
     await env.clipboard.writeText(message.text)
     window.setStatusBarMessage('Honoman: response copied', 2000)
@@ -119,8 +169,7 @@ async function onMessage(value: unknown) {
   const command = buildCommand(message.form)
   const written = await replaceBlock(current.uri, current.code, command)
   if (written === undefined) return
-  current.code = written
-  await run(current)
+  await run(update(current, { code: written }))
 }
 
 /** The HTML of the panel. Only the script that carries the nonce runs. */
@@ -142,6 +191,8 @@ function createPanel(focus: boolean) {
   created.webview.html = pageOf(created.webview)
   created.onDidDispose(() => {
     panel = undefined
+    // Nobody is left to read the response.
+    cancel()
   })
   created.webview.onDidReceiveMessage((message: unknown) => {
     void onMessage(message)

@@ -144,6 +144,10 @@ export const HostMessageSchema = v.pipe(
       v.description('The panel has loaded and asks for its state.'),
     ),
     v.pipe(
+      v.object({ type: v.literal('cancel') }),
+      v.description('Stop the request that is on its way.'),
+    ),
+    v.pipe(
       v.object({ type: v.literal('copy'), text: v.string() }),
       v.description('Put `text` on the clipboard.'),
     ),

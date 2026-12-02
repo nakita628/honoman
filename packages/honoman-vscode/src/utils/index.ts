@@ -337,3 +337,13 @@ export function panelPage(html: string, nonce: string, script: string) {
 export function panelTitle(name: string, line: number) {
   return `Honoman: ${name}:${line + 1}`
 }
+
+/**
+ * What the panel shows in place of the response of a run that was stopped: by Cancel, or by
+ * `honoman.timeout`, which is `seconds`.
+ */
+export function stoppedBody(reason: 'cancel' | 'timeout', seconds: number) {
+  return reason === 'cancel'
+    ? 'Cancelled.'
+    : `No response after ${seconds} s, so the command was stopped. The setting honoman.timeout says how long to wait (0 is for ever).`
+}

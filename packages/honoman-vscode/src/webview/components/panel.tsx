@@ -20,6 +20,7 @@ type PanelHandlers = RowHandlers & {
   readonly onSelectResponseTab: (tab: ResponseTab) => void
   readonly onFormat: () => void
   readonly onSend: () => void
+  readonly onCancel: () => void
   readonly onCopy: (text: string) => void
 }
 
@@ -70,6 +71,7 @@ export function Panel(props: Props) {
           onMethodChange={props.onMethodChange}
           onPathChange={props.onPathChange}
           onPathBlur={props.onPathBlur}
+          onCancel={props.onCancel}
         />
         {requestTabs}
         <div className="pane" hidden={state.tab !== 'query'}>
