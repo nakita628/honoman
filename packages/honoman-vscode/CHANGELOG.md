@@ -1,5 +1,11 @@
 # honoman
 
+## 0.1.0
+
+### Minor Changes
+
+- [#6](https://github.com/nakita628/honoman/pull/6) [`38fa85d`](https://github.com/nakita628/honoman/commit/38fa85d2583434face1408a797737ae904c849af) Thanks [@nakita628](https://github.com/nakita628)! - Sending from the form of ✎ Edit no longer rewrites the block of the Markdown file: the form is run as it reads, and the file stays as it was written.
+
 ## 0.0.2
 
 ### Patch Changes
