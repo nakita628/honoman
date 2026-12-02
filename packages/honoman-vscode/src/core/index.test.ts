@@ -40,6 +40,7 @@ describe('runBlock', () => {
     const { response, time } = await runBlock('hono request -P /api/todos/1 src/index.ts', example)
     expect(response).toStrictEqual({
       status: 200,
+      statusText: 'OK',
       headers: { 'content-type': 'application/json', 'x-example': 'todo' },
       lang: 'json',
       body: '{\n  "id": "1",\n  "title": "Write a Hono middleware",\n  "completed": false\n}',
@@ -51,6 +52,7 @@ describe('runBlock', () => {
     const root = await runBlock('hono request src/index.ts', example)
     expect(root.response).toStrictEqual({
       status: 200,
+      statusText: 'OK',
       headers: { 'content-type': 'text/plain;charset=UTF-8' },
       lang: 'text',
       body: 'Honoman example',
@@ -58,6 +60,7 @@ describe('runBlock', () => {
     const missing = await runBlock('hono request -P /api/todos/999 src/index.ts', example)
     expect(missing.response).toStrictEqual({
       status: 404,
+      statusText: 'Not Found',
       headers: { 'content-type': 'application/json', 'x-example': 'todo' },
       lang: 'json',
       body: '{\n  "message": "Todo not found"\n}',
@@ -74,6 +77,7 @@ describe('runBlock', () => {
     const { response } = await runBlock(code, example)
     expect(response).toStrictEqual({
       status: 201,
+      statusText: 'Created',
       headers: { 'content-type': 'application/json', 'x-example': 'todo' },
       lang: 'json',
       body: '{\n  "id": "3",\n  "title": "Try Honoman",\n  "completed": false\n}',
@@ -87,6 +91,7 @@ describe('runBlock', () => {
     )
     expect(response).toStrictEqual({
       status: 204,
+      statusText: 'No Content',
       headers: { 'x-example': 'todo' },
       lang: 'text',
       body: '',
@@ -107,8 +112,8 @@ describe('runBlock', () => {
   it('returns the error of a command that failed', async () => {
     const { response } = await runBlock('hono request src/nope.ts', example)
     expect(response.lang).toBe('text')
-    expect(response.body.split('\n').find((line) => line.startsWith('Error:'))).toBe(
+    expect(response.body.split('\n').filter((line) => line.startsWith('Error:'))).toStrictEqual([
       'Error: Entry file src/nope.ts does not exist',
-    )
+    ])
   })
 })

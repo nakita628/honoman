@@ -12,6 +12,17 @@ import { JsonOutputSchema, JsonSchema } from '../schema/index.js'
 // printed.
 import type { Block, Form, Output, Pair, StructuredOutput } from '../types/index.js'
 
+// The patterns of this module, each made once.
+const LINE_BREAK = /\r?\n/u
+
+const WHITESPACE = /\s/u
+
+/** A path that reads the same to a shell with no quotes around it. */
+const PLAIN_PATH = /^[\w/.:{}%-]+$/u
+
+/** The start of a command, which `-J` goes right after. */
+const COMMAND_START = /^(?<command>\s*hono\s+request)\b/u
+
 function isFenceOpen(line: string | undefined) {
   return line !== undefined && FENCE_OPEN.test(line)
 }
@@ -42,7 +53,7 @@ export function isRequestFence(markup: string, info: string, content: string) {
  * VS Code is asked to match.
  */
 export function findHonoRequestBlocks(text: string): readonly Block[] {
-  const lines = text.split(/\r?\n/u)
+  const lines = text.split(LINE_BREAK)
   const blocks: Block[] = []
   let index = 0
   while (index < lines.length) {
@@ -81,10 +92,23 @@ function parseBody(body: unknown): Output {
  *
  * Anything of another shape (a build error, a command that never ran) is `undefined`, and
  * the caller shows the output as it is.
+ *
+ * `statusTexts` names a status (`404` is `Not Found`): the caller has the list of its
+ * platform, which is not this module's to reach for.
  */
-export function parseJsonOutput(output: string): StructuredOutput | undefined {
+export function parseJsonOutput(
+  output: string,
+  statusTexts: { readonly [status: number]: string | undefined },
+): StructuredOutput | undefined {
   const parsed = read(JsonOutputSchema, output)
-  return parsed && { status: parsed.status, headers: parsed.headers, ...parseBody(parsed.body) }
+  return (
+    parsed && {
+      status: parsed.status,
+      statusText: statusTexts[parsed.status] ?? '',
+      headers: parsed.headers,
+      ...parseBody(parsed.body),
+    }
+  )
 }
 
 /**
@@ -121,7 +145,7 @@ export function tokenize(code: string): readonly string[] {
       current += next
       index += 1
       started = true
-    } else if (/\s/u.test(char)) {
+    } else if (WHITESPACE.test(char)) {
       if (started || current !== '') tokens.push(current)
       current = ''
       started = false
@@ -227,7 +251,7 @@ export function buildCommand(form: Form) {
     'hono request',
     ...(form.json ? ['-J'] : []),
     ...(form.method !== '' && form.method !== 'GET' ? [`-X ${form.method}`] : []),
-    `-P ${/^[\w/.:{}%-]+$/u.test(target) ? target : shellQuote(target)}`,
+    `-P ${PLAIN_PATH.test(target) ? target : shellQuote(target)}`,
   ].join(' ')
   const body = form.body.trim()
   const rest = [
@@ -252,5 +276,64 @@ export function toJsonCommand(code: string) {
   const tokens = tokenize(code.trim())
   if (tokens.some((token) => RAW_FLAGS.has(token))) return undefined
   if (tokens.includes('-J') || tokens.includes('--json')) return code
-  return code.replace(/^(?<command>\s*hono\s+request)\b/u, '$<command> -J')
+  return code.replace(COMMAND_START, '$<command> -J')
+}
+
+/**
+ * Where the code of a block is in a Markdown document, for an edit that replaces it: from
+ * the start of `startLine` to `endColumn` of `endLine`. Lines are 0-based.
+ *
+ * The block is found by its code, not by its line: a line number goes stale while a request
+ * is on its way and the file is edited. `undefined` when no block has this code any more.
+ */
+export function codeRange(
+  text: string,
+  code: string,
+):
+  | { readonly startLine: number; readonly endLine: number; readonly endColumn: number }
+  | undefined {
+  const block = findHonoRequestBlocks(text).find((found) => found.code === code)
+  if (!block) return undefined
+  const endLine = block.end - 1
+  return {
+    startLine: block.line + 1,
+    endLine,
+    endColumn: text.split(LINE_BREAK)[endLine]?.length ?? 0,
+  }
+}
+
+/**
+ * What a run printed, read. `structured` says the command was run with `-J`: output that is
+ * not what `-J` prints (a build error) is shown as it is.
+ */
+export function readOutput(
+  output: string,
+  structured: boolean,
+  statusTexts: { readonly [status: number]: string | undefined },
+): Output | StructuredOutput {
+  return (structured ? parseJsonOutput(output, statusTexts) : undefined) ?? parseOutput(output)
+}
+
+/**
+ * The ▶ Send / ✎ Edit links the Markdown preview draws above a block.
+ *
+ * `base` is where a link leads back to (`vscode://<extension id>`), `token` what tells a
+ * link of this session from any other, and `doc` the URI of the document as base64url.
+ */
+export function previewLinks(base: string, token: string, doc: string, line: number) {
+  const link = (action: 'send' | 'edit', label: string) => {
+    const href = `${base}/${action}?token=${token}&line=${line}&doc=${doc}`.replaceAll('&', '&amp;')
+    return `<a href="${href}" style="margin-right: 1em; font-size: 0.85em; text-decoration: none;">${label}</a>`
+  }
+  return `<div class="honoman">${link('send', '▶ Send')}${link('edit', '✎ Edit')}</div>\n`
+}
+
+/** The HTML of the panel: `html` with its script and the nonce that lets it run filled in. */
+export function panelPage(html: string, nonce: string, script: string) {
+  return html.replaceAll('{{nonce}}', nonce).replaceAll('{{webview}}', script)
+}
+
+/** The title of the panel for the block at `line` (0-based) of the file `name`. */
+export function panelTitle(name: string, line: number) {
+  return `Honoman: ${name}:${line + 1}`
 }

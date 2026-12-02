@@ -6,45 +6,20 @@
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 
+import type { MarkdownIt, Token } from 'markdown-it'
 import { env, Uri, window } from 'vscode'
 
 import { isRecord, read } from '../guard/index.js'
 import { edit, send } from '../panel/index.js'
 import { PreviewLinkSchema } from '../schema/index.js'
-import { isRequestFence } from '../utils/index.js'
-
-/** The part of a markdown-it token a fence rule reads. */
-type FenceToken = {
-  readonly map: readonly [number, number] | null
-  readonly level: number
-  readonly markup: string
-  readonly info: string
-  readonly content: string
-}
-
-type FenceRenderer = {
-  readonly renderToken: (tokens: readonly FenceToken[], index: number, options: unknown) => string
-}
-
-type FenceRule = (
-  tokens: readonly FenceToken[],
-  index: number,
-  options: unknown,
-  env: unknown,
-  self: FenceRenderer,
-) => string
-
-/** The part of markdown-it the preview plugin touches. */
-type MarkdownIt = {
-  readonly renderer: { readonly rules: { fence?: FenceRule } }
-}
+import { isRequestFence, previewLinks } from '../utils/index.js'
 
 // A link carries this token, made anew on every start, so that a link from anywhere else
 // cannot run a command.
 const token = randomBytes(16).toString('hex')
 
 /** The line ▶ Send / ✎ Edit of a fence act on, or `undefined` for a fence that has none. */
-function requestLine(fence: FenceToken | undefined) {
+function requestLine(fence: Token | undefined) {
   return fence?.level === 0 && isRequestFence(fence.markup, fence.info, fence.content)
     ? fence.map?.[0]
     : undefined
@@ -64,13 +39,7 @@ export async function handleUri(uri: Uri) {
 
 /** The markdown-it plugin of the extension `extensionId`, which the links lead back to. */
 export function previewPlugin(extensionId: string) {
-  const link = (action: 'send' | 'edit', label: string, doc: Uri, line: number) => {
-    // The document URI is base64url: `Uri` hands a handler its query decoded, which a URI
-    // inside a query would not survive.
-    const query = `token=${token}&line=${line}&doc=${Buffer.from(doc.toString()).toString('base64url')}`
-    const href = `${env.uriScheme}://${extensionId}/${action}?${query}`.replaceAll('&', '&amp;')
-    return `<a href="${href}" style="margin-right: 1em; font-size: 0.85em; text-decoration: none;">${label}</a>`
-  }
+  const base = `${env.uriScheme}://${extensionId}`
   return (md: MarkdownIt) => {
     const { fence } = md.renderer.rules
     // oxlint-disable-next-line no-param-reassign -- a markdown-it plugin installs its rule on the instance it is given
@@ -82,7 +51,10 @@ export function previewPlugin(extensionId: string) {
       const doc = isRecord(renderEnv) ? renderEnv.currentDocument : undefined
       const line = requestLine(tokens[index])
       if (!(doc instanceof Uri) || line === undefined) return html
-      return `<div class="honoman">${link('send', '▶ Send', doc, line)}${link('edit', '✎ Edit', doc, line)}</div>\n${html}`
+      // The document URI is base64url: `Uri` hands a handler its query decoded, which a URI
+      // inside a query would not survive.
+      const encoded = Buffer.from(doc.toString()).toString('base64url')
+      return `${previewLinks(base, token, encoded, line)}${html}`
     }
     return md
   }

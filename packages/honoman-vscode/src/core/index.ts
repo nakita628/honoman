@@ -1,12 +1,12 @@
 // Runs a `hono request` block in the project its Markdown file belongs to.
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import fsp from 'node:fs/promises'
+import { STATUS_CODES } from 'node:http'
 import path from 'node:path'
-import { text } from 'node:stream/consumers'
+
+import { exec as spawnCommand } from 'tinyexec'
 
 import type { RunResult } from '../types/index.js'
-import { parseJsonOutput, parseOutput, toJsonCommand } from '../utils/index.js'
+import { readOutput, toJsonCommand } from '../utils/index.js'
 
 async function isFile(file: string) {
   try {
@@ -35,27 +35,17 @@ export async function projectRoot(file: string, stop = path.parse(file).root) {
 }
 
 /**
- * Runs a command with bash in `cwd`. `node_modules/.bin` goes first in PATH, so a project
- * that has `@hono/cli` installed needs no global `hono`.
+ * Runs a command with bash in `cwd`. tinyexec puts `node_modules/.bin` of `cwd` first in
+ * PATH, so a project that has `@hono/cli` installed needs no global `hono`.
  *
  * The result is the standard output, or the standard error when nothing was printed (the
  * command was not found, the app did not build).
  */
 export async function exec(code: string, cwd: string) {
-  const env = {
-    // oxlint-disable-next-line node/no-process-env -- the command runs in the environment of the caller, with PATH extended
-    ...process.env,
-    // oxlint-disable-next-line node/no-process-env -- as above
-    PATH: `${path.join(cwd, 'node_modules', '.bin')}${path.delimiter}${process.env.PATH ?? ''}`,
-    NO_COLOR: '1',
-  }
   try {
-    const child = spawn('bash', ['-c', code], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
-    const [stdout, stderr] = await Promise.all([
-      text(child.stdout),
-      text(child.stderr),
-      once(child, 'close'),
-    ])
+    const { stdout, stderr } = await spawnCommand('bash', ['-c', code], {
+      nodeOptions: { cwd, env: { NO_COLOR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] },
+    })
     return stdout.trim() === '' ? stderr : stdout
   } catch (error) {
     return String(error)
@@ -74,7 +64,5 @@ export async function runBlock(code: string, cwd: string): Promise<RunResult> {
   const started = Date.now()
   const output = await exec(jsonCommand ?? code, cwd)
   const time = Date.now() - started
-  // Output that is not what `-J` prints (a build error) is shown as it is.
-  const structured = jsonCommand === undefined ? undefined : parseJsonOutput(output)
-  return { response: structured ?? parseOutput(output), time }
+  return { response: readOutput(output, jsonCommand !== undefined, STATUS_CODES), time }
 }

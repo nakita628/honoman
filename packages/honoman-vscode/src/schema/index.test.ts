@@ -1,7 +1,19 @@
+import { getDescription, getExamples, getTitle } from 'valibot'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { read } from '../guard/index.js'
-import { HostMessageSchema, JsonSchema, PanelMessageSchema, PreviewLinkSchema } from './index.js'
+import {
+  FormSchema,
+  HostMessageSchema,
+  JsonOutputSchema,
+  JsonSchema,
+  OutputSchema,
+  PairSchema,
+  PanelMessageSchema,
+  PreviewLinkSchema,
+  RunResultSchema,
+  StructuredOutputSchema,
+} from './index.js'
 
 const form = {
   method: 'GET',
@@ -33,7 +45,13 @@ describe('PanelMessageSchema', () => {
       busy: true,
     })
     const result = {
-      response: { lang: 'json', body: '{}', status: 200, headers: { 'x-a': '1' } },
+      response: {
+        lang: 'json',
+        body: '{}',
+        status: 200,
+        statusText: 'OK',
+        headers: { 'x-a': '1' },
+      },
       time: 3,
     }
     expect(read(PanelMessageSchema, { type: 'result', result })).toStrictEqual({
@@ -98,5 +116,46 @@ describe('PreviewLinkSchema', () => {
     expect(read(PreviewLinkSchema, { token: 'abc', line: '', doc: 'ZmlsZQ' })).toBeUndefined()
     expect(read(PreviewLinkSchema, { token: 'abc', line: '1.5', doc: 'ZmlsZQ' })).toBeUndefined()
     expect(read(PreviewLinkSchema, { token: 'abc', line: '3', doc: '' })).toBeUndefined()
+  })
+})
+
+/** The fields of an object schema that do not say what they are. */
+function undescribed(entries: { readonly [key: string]: Parameters<typeof getDescription>[0] }) {
+  return Object.entries(entries)
+    .filter(([, field]) => getDescription(field) === undefined)
+    .map(([key]) => key)
+}
+
+describe('the meta information of a schema', () => {
+  const schemas = {
+    FormSchema,
+    HostMessageSchema,
+    JsonOutputSchema,
+    JsonSchema,
+    OutputSchema,
+    PairSchema,
+    PanelMessageSchema,
+    PreviewLinkSchema,
+    RunResultSchema,
+    StructuredOutputSchema,
+  }
+
+  it.each(Object.entries(schemas))('%s says what it is', (_name, schema) => {
+    expect(getTitle(schema)).toBeTypeOf('string')
+    expect(getDescription(schema)).toBeTypeOf('string')
+  })
+
+  it('has a description for every field of an object', () => {
+    expect(undescribed(FormSchema.entries)).toStrictEqual([])
+    expect(undescribed(OutputSchema.entries)).toStrictEqual([])
+    expect(undescribed(StructuredOutputSchema.entries)).toStrictEqual([])
+    expect(undescribed(RunResultSchema.entries)).toStrictEqual([])
+    expect(undescribed(PreviewLinkSchema.entries)).toStrictEqual([])
+  })
+
+  it('is read with the helpers of valibot', () => {
+    expect(getTitle(FormSchema)).toBe('Form')
+    expect(getDescription(FormSchema.entries.path)).toBe('The request path, without its query.')
+    expect(getExamples(FormSchema.entries.path)).toStrictEqual(['/api/todos'])
   })
 })

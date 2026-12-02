@@ -1,32 +1,17 @@
 import type { ReactNode } from 'react'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 
 import type { RunResult } from '../../types/index.js'
 import type { ResponseTab } from '../state.js'
-import { headersOf, statusClass, statusOf } from '../state.js'
-import { ResponseTabs } from './response-tabs.js'
-
-const STATUS: { readonly [status: number]: string } = {
-  200: 'OK',
-  201: 'Created',
-  202: 'Accepted',
-  204: 'No Content',
-  301: 'Moved Permanently',
-  302: 'Found',
-  304: 'Not Modified',
-  400: 'Bad Request',
-  401: 'Unauthorized',
-  403: 'Forbidden',
-  404: 'Not Found',
-  405: 'Method Not Allowed',
-  409: 'Conflict',
-  415: 'Unsupported Media Type',
-  422: 'Unprocessable Entity',
-  429: 'Too Many Requests',
-  500: 'Internal Server Error',
-  502: 'Bad Gateway',
-  503: 'Service Unavailable',
-}
+import {
+  headersOf,
+  RESPONSE_TABS,
+  responseCounts,
+  statusClass,
+  statusLine,
+  statusOf,
+} from '../state.js'
+import { Tabs } from './tabs.js'
 
 type Props = {
   readonly result: RunResult | undefined
@@ -41,6 +26,7 @@ type Props = {
 function ResponseView({ result, busy, tab, viewer, onSelectTab, onCopy }: Props) {
   const status = statusOf(result)
   const headers = headersOf(result)
+  const counts = useMemo(() => responseCounts(result), [result])
   const handleCopy = useCallback(() => {
     if (result) onCopy(result.response.body)
   }, [onCopy, result])
@@ -48,11 +34,7 @@ function ResponseView({ result, busy, tab, viewer, onSelectTab, onCopy }: Props)
     <section className={busy ? 'response busy' : 'response'}>
       <div className="meta">
         <h2>Response</h2>
-        {status !== undefined && (
-          <span className={statusClass(status)}>
-            {[status, STATUS[status]].filter(Boolean).join(' ')}
-          </span>
-        )}
+        {status !== undefined && <span className={statusClass(status)}>{statusLine(result)}</span>}
         <span className="hint">{result && `${result.time} ms`}</span>
         <span className="spacer" />
         {result && (
@@ -61,7 +43,7 @@ function ResponseView({ result, busy, tab, viewer, onSelectTab, onCopy }: Props)
           </button>
         )}
       </div>
-      <ResponseTabs tab={tab} result={result} onSelect={onSelectTab} />
+      <Tabs tabs={RESPONSE_TABS} active={tab} counts={counts} onSelect={onSelectTab} />
       <div className="pane" hidden={tab !== 'body'}>
         {!result && <p className="hint">Press Send to see the response here.</p>}
         {viewer}

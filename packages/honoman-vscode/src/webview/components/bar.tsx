@@ -1,7 +1,11 @@
 import type { ChangeEvent } from 'react'
 import { memo, useCallback } from 'react'
+import { getExamples } from 'valibot'
 
-const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
+import { FormSchema } from '../../schema/index.js'
+
+// Every HTTP method: the examples the schema of the form gives for it.
+const METHODS: readonly string[] = getExamples(FormSchema.entries.method)
 
 type Props = {
   readonly method: string

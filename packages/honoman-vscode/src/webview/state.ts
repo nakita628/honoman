@@ -1,3 +1,4 @@
+import { isRecord } from '../guard/index.js'
 // The state of the panel, every way it changes and what is read from it, as values: nothing
 // here touches the page, the editors or the extension.
 import type { Form, Pair, PanelMessage, RunResult } from '../types/index.js'
@@ -6,6 +7,20 @@ import { splitPath } from '../utils/index.js'
 export type RequestTab = 'query' | 'headers' | 'body' | 'app'
 
 export type ResponseTab = 'body' | 'headers'
+
+/** The tabs of the request, in the order they are drawn, each with its label. */
+export const REQUEST_TABS: readonly (readonly [name: RequestTab, label: string])[] = [
+  ['query', 'Query'],
+  ['headers', 'Headers'],
+  ['body', 'Body'],
+  ['app', 'App'],
+]
+
+/** The tabs of the response. */
+export const RESPONSE_TABS: readonly (readonly [name: ResponseTab, label: string])[] = [
+  ['body', 'Body'],
+  ['headers', 'Headers'],
+]
 
 /** A key and value table of the form. */
 export type Table = 'query' | 'headers'
@@ -171,11 +186,18 @@ function countOf(items: readonly unknown[]) {
   return items.length > 0 ? `(${items.length})` : ''
 }
 
-/** What a tab of the request shows beside its name: how much it holds. */
-export function requestCount(state: Pick<State, 'query' | 'headers' | 'hasBody'>, tab: RequestTab) {
-  if (tab === 'query') return countOf(filled(state.query))
-  if (tab === 'headers') return countOf(filled(state.headers))
-  return tab === 'body' && state.hasBody ? '●' : ''
+/** What each tab of the request shows beside its name: how much it holds. */
+export function requestCounts(
+  query: readonly Pair[],
+  headers: readonly Pair[],
+  hasBody: boolean,
+): { readonly [K in RequestTab]: string } {
+  return {
+    query: countOf(filled(query)),
+    headers: countOf(filled(headers)),
+    body: hasBody ? '●' : '',
+    app: '',
+  }
 }
 
 /** The headers of a result. None when `-J` could not be read. */
@@ -183,9 +205,18 @@ export function headersOf(result: RunResult | undefined): readonly Pair[] {
   return result && 'headers' in result.response ? Object.entries(result.response.headers) : []
 }
 
-/** What a tab of the response shows beside its name. */
-export function responseCount(result: RunResult | undefined, tab: ResponseTab) {
-  return tab === 'headers' ? countOf(headersOf(result)) : ''
+/** What each tab of the response shows beside its name. */
+export function responseCounts(result: RunResult | undefined): {
+  readonly [K in ResponseTab]: string
+} {
+  return { body: '', headers: countOf(headersOf(result)) }
+}
+
+/** The status of a result with its name, or `undefined` when `-J` could not be read. */
+export function statusLine(result: RunResult | undefined) {
+  if (!result || !('status' in result.response)) return undefined
+  const { status, statusText } = result.response
+  return statusText === '' ? String(status) : `${status} ${statusText}`
 }
 
 /** The status of a result, or `undefined` when `-J` could not be read. */
@@ -216,5 +247,25 @@ export function formatJson(text: string): { readonly text: string } | { readonly
     return { text: JSON.stringify(value, null, 2) }
   } catch (error) {
     return { error: `Not valid JSON: ${error instanceof Error ? error.message : String(error)}` }
+  }
+}
+
+/** Every property name of a JSON value, however deep: those of an object before those inside it. */
+function keysOf(value: unknown): readonly string[] {
+  if (Array.isArray(value)) return value.flatMap((item: unknown) => keysOf(item))
+  if (!isRecord(value)) return []
+  const keys = Object.keys(value)
+  return [...keys, ...keys.flatMap((key) => keysOf(value[key]))]
+}
+
+/**
+ * Every property name of a JSON text, each once: what the editor of the Body suggests. None for a text that is not JSON.
+ */
+export function jsonKeys(text: string): readonly string[] {
+  try {
+    return [...new Set(keysOf(JSON.parse(text)))]
+  } catch {
+    // Not JSON after all: nothing to suggest.
+    return []
   }
 }

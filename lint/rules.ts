@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 import type { UserConfig } from 'vite-plus'
 
 // The oxlint configuration the workspace packages share (each vite.config.ts spreads it into
@@ -18,6 +20,9 @@ export const lint: NonNullable<UserConfig['lint']> = {
   // for the tests: its rules read `describe` / `it` / `expect` by name, which is how the tests
   // call them through `vite-plus/test`.
   plugins: ['typescript', 'unicorn', 'oxc', 'import', 'promise', 'node', 'jsdoc', 'jest'],
+  // The conventions a glob cannot express, and what the code costs to run where no built-in
+  // rule looks; see ./custom.js.
+  jsPlugins: [fileURLToPath(new URL('custom.js', import.meta.url))],
   options: {
     typeAware: true,
     typeCheck: true,
@@ -33,6 +38,21 @@ export const lint: NonNullable<UserConfig['lint']> = {
     perf: 'error',
   },
   rules: {
+    // ./custom.js says what each of these is for, with an example.
+    'custom/function-declaration': 'error',
+    'custom/predicate-is-name': 'error',
+    'custom/type-pascal-case': 'error',
+    'custom/identifier-case': 'error',
+    'custom/no-partial-assertion': 'error',
+    'custom/no-dangling-doc-reference': 'error',
+    // What the code costs to run.
+    'custom/no-regexp-in-function': 'error',
+    'custom/no-delete': 'error',
+    'custom/no-for-in': 'error',
+    'custom/no-top-level-effect': 'error',
+    // A file that only exports from other files makes whoever imports one name of it load
+    // them all.
+    'oxc/no-barrel-file': 'error',
     'jest/valid-expect': ['error', { maxArgs: 2 }],
     'jest/no-identical-title': 'error',
     'jest/no-disabled-tests': 'error',

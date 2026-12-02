@@ -19,7 +19,14 @@ import { projectRoot, runBlock } from '../core/index.js'
 import { read } from '../guard/index.js'
 import { HostMessageSchema } from '../schema/index.js'
 import type { Form, PanelMessage, RunResult } from '../types/index.js'
-import { buildCommand, findHonoRequestBlocks, parseCommand } from '../utils/index.js'
+import {
+  buildCommand,
+  codeRange,
+  findHonoRequestBlocks,
+  panelPage,
+  panelTitle,
+  parseCommand,
+} from '../utils/index.js'
 import panelHtml from '../webview/index.html'
 
 /** The block the panel shows. `code` and `result` follow what is sent from it. */
@@ -49,26 +56,24 @@ function setBusy(value: boolean) {
 }
 
 /**
- * Rewrites a block of the Markdown file to `command`.
- *
- * The block is found again by its code right before the edit: a line number goes stale
- * while a request is on its way and the file is edited.
+ * Rewrites a block of the Markdown file to `command`, and returns the code the block has
+ * now: `undefined` when the block is gone. The block is found again by its code right before
+ * the edit (`codeRange`).
  */
 async function replaceBlock(uri: Uri, code: string, command: string) {
-  if (code === command) return true
+  if (code === command) return command
   const doc = await workspace.openTextDocument(uri)
-  const block = findHonoRequestBlocks(doc.getText()).find((found) => found.code === code)
-  if (!block) {
+  const range = codeRange(doc.getText(), code)
+  if (!range) {
     void window.showWarningMessage(
       'Honoman: the block was not found. It may have been edited in the Markdown file.',
     )
-    return false
+    return undefined
   }
   const change = new WorkspaceEdit()
-  const last = block.end - 1
-  change.replace(uri, new Range(block.line + 1, 0, last, doc.lineAt(last).text.length), command)
+  change.replace(uri, new Range(range.startLine, 0, range.endLine, range.endColumn), command)
   await workspace.applyEdit(change)
-  return true
+  return command
 }
 
 /** Runs a block and shows the response in the panel. The Markdown file is not changed. */
@@ -112,19 +117,19 @@ async function onMessage(value: unknown) {
   if (busy) return
   const current = target
   const command = buildCommand(message.form)
-  if (!(await replaceBlock(current.uri, current.code, command))) return
-  current.code = command
+  const written = await replaceBlock(current.uri, current.code, command)
+  if (written === undefined) return
+  current.code = written
   await run(current)
 }
 
 /** The HTML of the panel. Only the script that carries the nonce runs. */
-function panelPage(webview: Webview) {
-  return panelHtml
-    .replaceAll('{{nonce}}', randomBytes(16).toString('hex'))
-    .replaceAll(
-      '{{webview}}',
-      webview.asWebviewUri(Uri.joinPath(scripts, 'webview.iife.js')).toString(),
-    )
+function pageOf(webview: Webview) {
+  return panelPage(
+    panelHtml,
+    randomBytes(16).toString('hex'),
+    webview.asWebviewUri(Uri.joinPath(scripts, 'webview.iife.js')).toString(),
+  )
 }
 
 function createPanel(focus: boolean) {
@@ -134,7 +139,7 @@ function createPanel(focus: boolean) {
     { viewColumn: ViewColumn.Beside, preserveFocus: !focus },
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [scripts] },
   )
-  created.webview.html = panelPage(created.webview)
+  created.webview.html = pageOf(created.webview)
   created.onDidDispose(() => {
     panel = undefined
   })
@@ -161,7 +166,7 @@ async function open(uri: Uri, line: number, focus: boolean) {
   } else {
     panel = createPanel(focus)
   }
-  panel.title = `Honoman: ${path.basename(uri.fsPath)}:${block.line + 1}`
+  panel.title = panelTitle(path.basename(uri.fsPath), block.line)
   post({ type: 'load', form: opened.form })
   post({ type: 'result', result: undefined })
   return opened

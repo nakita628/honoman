@@ -7,12 +7,14 @@ import {
   formatJson,
   headersOf,
   initialState,
+  jsonKeys,
   jsonBodyOf,
   reduce,
-  requestCount,
-  responseCount,
+  requestCounts,
+  responseCounts,
   shownBody,
   statusClass,
+  statusLine,
   statusOf,
   toForm,
 } from './state.js'
@@ -158,25 +160,38 @@ describe('toForm', () => {
   })
 })
 
-describe('requestCount', () => {
+describe('requestCounts', () => {
   it('counts the rows of a table that have a key, and marks a Body that has text', () => {
-    const state = after({ type: 'load', form })
-    expect(requestCount(state, 'query')).toBe('(1)')
-    expect(requestCount(state, 'headers')).toBe('(1)')
-    expect(requestCount(state, 'body')).toBe('●')
-    expect(requestCount(state, 'app')).toBe('')
+    const { query, headers, hasBody } = after({ type: 'load', form })
+    expect(requestCounts(query, headers, hasBody)).toStrictEqual({
+      query: '(1)',
+      headers: '(1)',
+      body: '●',
+      app: '',
+    })
   })
 
   it('is empty for nothing', () => {
-    expect(requestCount(initialState, 'query')).toBe('')
-    expect(requestCount(initialState, 'body')).toBe('')
+    const { query, headers, hasBody } = initialState
+    expect(requestCounts(query, headers, hasBody)).toStrictEqual({
+      query: '',
+      headers: '',
+      body: '',
+      app: '',
+    })
   })
 })
 
 describe('the result', () => {
   const plain = { response: { lang: 'text', body: 'ok' }, time: 3 } as const
   const structured = {
-    response: { lang: 'json', body: '{}', status: 201, headers: { 'x-a': '1', 'x-b': '2' } },
+    response: {
+      lang: 'json',
+      body: '{}',
+      status: 201,
+      statusText: 'Created',
+      headers: { 'x-a': '1', 'x-b': '2' },
+    },
     time: 3,
   } as const
 
@@ -186,7 +201,8 @@ describe('the result', () => {
       ['x-a', '1'],
       ['x-b', '2'],
     ])
-    expect(responseCount(structured, 'headers')).toBe('(2)')
+    expect(responseCounts(structured)).toStrictEqual({ body: '', headers: '(2)' })
+    expect(statusLine(structured)).toBe('201 Created')
   })
 
   it('has neither without `-J`, or without a result', () => {
@@ -194,8 +210,9 @@ describe('the result', () => {
     expect(headersOf(plain)).toStrictEqual([])
     expect(statusOf(undefined)).toBeUndefined()
     expect(headersOf(undefined)).toStrictEqual([])
-    expect(responseCount(undefined, 'headers')).toBe('')
-    expect(responseCount(structured, 'body')).toBe('')
+    expect(responseCounts(undefined)).toStrictEqual({ body: '', headers: '' })
+    expect(statusLine(plain)).toBeUndefined()
+    expect(statusLine(undefined)).toBeUndefined()
   })
 })
 
@@ -230,5 +247,29 @@ describe('formatJson', () => {
 
   it('says why a text is not JSON', () => {
     expect(formatJson('')).toStrictEqual({ error: 'Not valid JSON: Unexpected end of JSON input' })
+  })
+})
+
+describe('statusLine', () => {
+  it('is the status alone when it has no name', () => {
+    const response = { lang: 'text', body: '', status: 299, statusText: '', headers: {} } as const
+    expect(statusLine({ response, time: 1 })).toBe('299')
+  })
+})
+
+describe('jsonKeys', () => {
+  it('is every property name, however deep, each once', () => {
+    expect(jsonKeys('{"id":1,"tags":[{"name":"a","id":2}],"meta":{"page":1}}')).toStrictEqual([
+      'id',
+      'tags',
+      'meta',
+      'name',
+      'page',
+    ])
+  })
+
+  it('is empty for a text that is not JSON, and for JSON that has no object', () => {
+    expect(jsonKeys('<html>')).toStrictEqual([])
+    expect(jsonKeys('[1, "a", null]')).toStrictEqual([])
   })
 })

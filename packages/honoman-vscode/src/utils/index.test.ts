@@ -3,12 +3,17 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { Form } from '../types/index.js'
 import {
   buildCommand,
+  codeRange,
   findHonoRequestBlocks,
   isRequestFence,
   joinPath,
+  panelPage,
+  panelTitle,
   parseCommand,
   parseJsonOutput,
   parseOutput,
+  previewLinks,
+  readOutput,
   splitPath,
   toJsonCommand,
   tokenize,
@@ -144,14 +149,18 @@ describe('parseOutput', () => {
 })
 
 describe('parseJsonOutput', () => {
+  const STATUS = { 200: 'OK' }
+
   it('reads a JSON body', () => {
     const output = JSON.stringify({
       status: 200,
+      statusText: 'OK',
       body: { id: '1' },
       headers: { 'content-type': 'application/json' },
     })
-    expect(parseJsonOutput(output)).toStrictEqual({
+    expect(parseJsonOutput(output, STATUS)).toStrictEqual({
       status: 200,
+      statusText: 'OK',
       headers: { 'content-type': 'application/json' },
       lang: 'json',
       body: '{\n  "id": "1"\n}',
@@ -161,11 +170,13 @@ describe('parseJsonOutput', () => {
   it('reads a text body', () => {
     const output = JSON.stringify({
       status: 200,
+      statusText: 'OK',
       body: 'Honoman example',
       headers: { 'content-type': 'text/plain;charset=UTF-8' },
     })
-    expect(parseJsonOutput(output)).toStrictEqual({
+    expect(parseJsonOutput(output, STATUS)).toStrictEqual({
       status: 200,
+      statusText: 'OK',
       headers: { 'content-type': 'text/plain;charset=UTF-8' },
       lang: 'text',
       body: 'Honoman example',
@@ -174,8 +185,9 @@ describe('parseJsonOutput', () => {
 
   it('pretty-prints a string body that is JSON', () => {
     const output = JSON.stringify({ status: 200, body: '{"ok":true}', headers: {} })
-    expect(parseJsonOutput(output)).toStrictEqual({
+    expect(parseJsonOutput(output, STATUS)).toStrictEqual({
       status: 200,
+      statusText: 'OK',
       headers: {},
       lang: 'json',
       body: '{\n  "ok": true\n}',
@@ -183,14 +195,16 @@ describe('parseJsonOutput', () => {
   })
 
   it('reads an empty body', () => {
-    expect(parseJsonOutput('{"status":204,"body":"","headers":{}}')).toStrictEqual({
+    expect(parseJsonOutput('{"status":204,"body":"","headers":{}}', STATUS)).toStrictEqual({
       status: 204,
+      statusText: '',
       headers: {},
       lang: 'text',
       body: '',
     })
-    expect(parseJsonOutput('{"status":204,"body":null,"headers":{}}')).toStrictEqual({
+    expect(parseJsonOutput('{"status":204,"body":null,"headers":{}}', STATUS)).toStrictEqual({
       status: 204,
+      statusText: '',
       headers: {},
       lang: 'text',
       body: '',
@@ -198,12 +212,12 @@ describe('parseJsonOutput', () => {
   })
 
   it('is undefined for output of another shape', () => {
-    expect(parseJsonOutput('Error: Entry file src/nope.ts does not exist')).toBeUndefined()
-    expect(parseJsonOutput('[1, 2]')).toBeUndefined()
-    expect(parseJsonOutput('null')).toBeUndefined()
-    expect(parseJsonOutput('{"status":"200","headers":{}}')).toBeUndefined()
-    expect(parseJsonOutput('{"status":200}')).toBeUndefined()
-    expect(parseJsonOutput('{"id":"1","title":"a todo, not a response"}')).toBeUndefined()
+    expect(parseJsonOutput('Error: Entry file src/nope.ts does not exist', STATUS)).toBeUndefined()
+    expect(parseJsonOutput('[1, 2]', STATUS)).toBeUndefined()
+    expect(parseJsonOutput('null', STATUS)).toBeUndefined()
+    expect(parseJsonOutput('{"status":"200","headers":{}}', STATUS)).toBeUndefined()
+    expect(parseJsonOutput('{"status":200}', STATUS)).toBeUndefined()
+    expect(parseJsonOutput('{"id":"1","title":"a todo, not a response"}', STATUS)).toBeUndefined()
   })
 })
 
@@ -515,5 +529,84 @@ describe('toJsonCommand', () => {
     expect(toJsonCommand("hono request -H 'X-Flag: -i' src/index.ts")).toBe(
       "hono request -J -H 'X-Flag: -i' src/index.ts",
     )
+  })
+})
+
+describe('codeRange', () => {
+  const text = ['# Todo', '', '```bash', 'hono request -P /a src/index.ts', '```', ''].join('\n')
+
+  it('is the lines between the fences of the block that has the code', () => {
+    expect(codeRange(text, 'hono request -P /a src/index.ts')).toStrictEqual({
+      startLine: 3,
+      endLine: 3,
+      endColumn: 31,
+    })
+  })
+
+  it('spans every line of a command written over several', () => {
+    const code = 'hono request \\\n  -P /a \\\n  src/index.ts'
+    expect(codeRange(['```bash', code, '```'].join('\r\n'), code)).toStrictEqual({
+      startLine: 1,
+      endLine: 3,
+      endColumn: 14,
+    })
+  })
+
+  it('is undefined when no block has the code any more', () => {
+    expect(codeRange(text, 'hono request -P /b src/index.ts')).toBeUndefined()
+  })
+})
+
+describe('readOutput', () => {
+  const STATUS = { 200: 'OK' }
+
+  it('reads what -J prints', () => {
+    expect(readOutput('{"status":200,"body":"hi","headers":{}}', true, STATUS)).toStrictEqual({
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      lang: 'text',
+      body: 'hi',
+    })
+  })
+
+  it('shows output that is not what -J prints as it is', () => {
+    expect(readOutput('Build failed', true, STATUS)).toStrictEqual({
+      lang: 'text',
+      body: 'Build failed',
+    })
+  })
+
+  it('does not look for a status in the output of a command run as it is written', () => {
+    const output = '{"status":200,"body":"hi","headers":{}}'
+    expect(readOutput(output, false, STATUS)).toStrictEqual(parseOutput(output))
+  })
+})
+
+describe('previewLinks', () => {
+  it('draws a Send and an Edit link that carry the token, the line and the document', () => {
+    expect(previewLinks('vscode://takibi.honoman', 'abc', 'ZG9j', 4)).toBe(
+      [
+        '<div class="honoman">',
+        '<a href="vscode://takibi.honoman/send?token=abc&amp;line=4&amp;doc=ZG9j" style="margin-right: 1em; font-size: 0.85em; text-decoration: none;">▶ Send</a>',
+        '<a href="vscode://takibi.honoman/edit?token=abc&amp;line=4&amp;doc=ZG9j" style="margin-right: 1em; font-size: 0.85em; text-decoration: none;">✎ Edit</a>',
+        '</div>\n',
+      ].join(''),
+    )
+  })
+})
+
+describe('panelPage', () => {
+  it('fills in every nonce and the script', () => {
+    const html = '<meta content="nonce-{{nonce}}"><script nonce="{{nonce}}" src="{{webview}}">'
+    expect(panelPage(html, 'n1', 'https://x/webview.js')).toBe(
+      '<meta content="nonce-n1"><script nonce="n1" src="https://x/webview.js">',
+    )
+  })
+})
+
+describe('panelTitle', () => {
+  it('names the file and the line, counted from 1', () => {
+    expect(panelTitle('README.md', 11)).toBe('Honoman: README.md:12')
   })
 })

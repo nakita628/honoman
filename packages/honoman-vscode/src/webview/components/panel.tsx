@@ -1,14 +1,14 @@
 import type { ReactNode, Ref, SubmitEvent } from 'react'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import type { RequestTab, ResponseTab, State } from '../state.js'
+import { REQUEST_TABS, requestCounts } from '../state.js'
 import { AppFile } from './app-file.js'
 import { Bar } from './bar.js'
-import { BodyPane } from './body-pane.js'
 import { Pairs } from './pairs.js'
-import { RequestTabs } from './request-tabs.js'
 import { Response } from './response.js'
 import type { RowHandlers } from './row.js'
+import { Tabs } from './tabs.js'
 
 /** What the panel asks to be done. It only says so: none of it happens here. */
 type PanelHandlers = RowHandlers & {
@@ -45,6 +45,20 @@ export function Panel(props: Props) {
     },
     [onSend],
   )
+  const { tab, query, headers, hasBody } = state
+  const { onSelectTab } = props
+  // Made again only when a tab or a count changes: typing in Path leaves the tabs alone.
+  const requestTabs = useMemo(
+    () => (
+      <Tabs
+        tabs={REQUEST_TABS}
+        active={tab}
+        counts={requestCounts(query, headers, hasBody)}
+        onSelect={onSelectTab}
+      />
+    ),
+    [tab, query, headers, hasBody, onSelectTab],
+  )
   return (
     <>
       <style>{props.styles}</style>
@@ -57,13 +71,7 @@ export function Panel(props: Props) {
           onPathChange={props.onPathChange}
           onPathBlur={props.onPathBlur}
         />
-        <RequestTabs
-          tab={state.tab}
-          query={state.query}
-          headers={state.headers}
-          hasBody={state.hasBody}
-          onSelect={props.onSelectTab}
-        />
+        {requestTabs}
         <div className="pane" hidden={state.tab !== 'query'}>
           <Pairs
             table="query"
@@ -81,7 +89,13 @@ export function Panel(props: Props) {
           />
         </div>
         <div className="pane" hidden={state.tab !== 'body'}>
-          <BodyPane editor={props.bodyEditor} error={state.bodyError} onFormat={props.onFormat} />
+          {props.bodyEditor}
+          <div className="tools">
+            <button type="button" className="secondary" onClick={props.onFormat}>
+              Format JSON
+            </button>
+            <span className="hint error">{state.bodyError}</span>
+          </div>
         </div>
         <div className="pane" hidden={state.tab !== 'app'}>
           <AppFile file={state.file} onChange={props.onFileChange} />

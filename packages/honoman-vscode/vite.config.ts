@@ -1,11 +1,83 @@
 import { defineConfig } from 'vite-plus'
 
-import { pureComponentLint, pureLint } from '../../lint/pure.ts'
+import type { Wall } from '../../lint/boundary.ts'
+import { boundaryLint } from '../../lint/boundary.ts'
+import { pureLint } from '../../lint/pure.ts'
 import { reactLint, reactPlugins } from '../../lint/react.ts'
 import { lint } from '../../lint/rules.ts'
 
+// The half that runs in the extension host of VS Code, on Node.
+const HOST = ['**/core/**', '**/panel/**', '**/preview/**', '**/extension.js']
+
 // The modules that act on the world: they run a command, talk to VS Code, or touch the page.
-const EFFECTS = ['**/core/**', '**/panel/**', '**/preview/**', '**/effects/**', '**/extension.js']
+const EFFECTS = [...HOST, '**/effects/**']
+
+// What the extension host may not reach: the panel is a script of a browser. Its page alone
+// crosses, as text.
+const hostWalls: readonly Wall[] = [
+  {
+    group: [
+      'react',
+      'react/*',
+      'react-dom',
+      'react-dom/*',
+      'zustand',
+      'zustand/*',
+      'codemirror',
+      '@codemirror/*',
+      '@lezer/*',
+      '**/webview/**',
+      '!**/webview/index.html',
+    ],
+    message:
+      'This runs in the extension host: the panel and what it is drawn with are a script of the webview.',
+  },
+]
+
+const hostGlobals = [
+  'document',
+  'navigator',
+  'location',
+  'localStorage',
+  'sessionStorage',
+  'requestAnimationFrame',
+  'requestIdleCallback',
+  'acquireVsCodeApi',
+].map((name) => ({
+  name,
+  message: 'This runs in the extension host, which has no page.',
+}))
+
+// `core` runs a command and nothing else: it is tested with no VS Code.
+const coreWalls: readonly Wall[] = [
+  ...hostWalls,
+  {
+    group: ['vscode', '**/panel/**', '**/preview/**', '**/extension.js'],
+    message:
+      'core runs a command on Node alone: what talks to VS Code calls it, not the other way round.',
+  },
+]
+
+// What the webview may not reach: it is a browser, and talks to the extension in messages.
+const webviewWalls: readonly Wall[] = [
+  {
+    group: ['vscode', 'node:*', ...HOST],
+    message:
+      'This runs in the webview, a browser: the extension is reached with a message (effects/host.ts).',
+  },
+]
+
+const storeWall: Wall = {
+  group: ['zustand', 'zustand/*'],
+  message: 'The store is made in effects/store.ts and nowhere else.',
+}
+
+const readStoreWall: Wall = {
+  group: ['**/store.js'],
+  importNames: ['usePanel'],
+  message:
+    'App (effects/app.tsx) is the one component that reads the store: the rest is given props.',
+}
 
 // oxlint-disable-next-line import/no-default-export -- Vite resolves the config through its default export
 export default defineConfig({
@@ -54,8 +126,21 @@ export default defineConfig({
         files: ['src/text.d.ts'],
         rules: { 'import/unambiguous': 'off' },
       },
+      {
+        // The two scripts that are run, not imported: what they do, they do at the top. The
+        // entry of the webview is the one module of the panel that acts when it loads.
+        files: ['src/webview/index.tsx', 'scripts/**'],
+        rules: { 'custom/no-top-level-effect': 'off' },
+      },
+      // The two places the code runs in, kept from each other. A later entry replaces an
+      // earlier one for the files they share, so each restates what it keeps.
+      boundaryLint(['src/extension.ts', 'src/panel/**', 'src/preview/**'], hostWalls, hostGlobals),
+      boundaryLint(['src/core/**'], coreWalls, hostGlobals),
       // The panel is drawn with React in the webview, a browser.
       reactLint(['src/webview/**']),
+      boundaryLint(['src/webview/**'], [...webviewWalls, storeWall, readStoreWall]),
+      boundaryLint(['src/webview/effects/store.ts'], [...webviewWalls, readStoreWall]),
+      boundaryLint(['src/webview/effects/app.tsx'], [...webviewWalls, storeWall]),
       // The halves that only compute, kept apart from the ones that act (`EFFECTS`).
       pureLint(
         [
@@ -68,7 +153,12 @@ export default defineConfig({
         ],
         EFFECTS,
       ),
-      pureComponentLint(['src/webview/components/**'], EFFECTS),
+      pureLint(['src/webview/components/**'], EFFECTS, { components: true }),
+      {
+        // A test hands its helpers the schemas of valibot, which are not declared readonly.
+        files: ['src/**/*.test.ts'],
+        rules: { 'typescript/prefer-readonly-parameter-types': 'off' },
+      },
     ],
   },
 })

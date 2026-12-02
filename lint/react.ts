@@ -28,6 +28,8 @@ export function reactLint(files: readonly string[]): NonNullable<Lint['overrides
       // tsconfig.json makes unnecessary, and oxlint does not read that setting.
       'react/react-in-jsx-scope': 'off',
       'react/rules-of-hooks': 'error',
+      // An effect with no list of dependencies runs again after every draw.
+      'custom/effect-deps': 'error',
       'react/checked-requires-onchange-or-readonly': 'error',
       'react/display-name': 'error',
       'react/jsx-no-target-blank': 'error',

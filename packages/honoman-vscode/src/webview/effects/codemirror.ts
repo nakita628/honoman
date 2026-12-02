@@ -9,7 +9,7 @@ import { Compartment, EditorState } from '@codemirror/state'
 import { tags } from '@lezer/highlight'
 import { basicSetup, EditorView } from 'codemirror'
 
-import { isRecord } from '../../guard/index.js'
+import { jsonKeys } from '../state.js'
 
 // The colors of the VS Code theme, so the editor follows a change of theme with no reload.
 const theme = EditorView.theme({
@@ -54,6 +54,12 @@ const colors = HighlightStyle.define([
   { tag: [tags.bool, tags.null], color: 'var(--vscode-debugTokenExpression-boolean, #569cd6)' },
 ])
 
+/** How a body that is meant as JSON starts: only such a body is checked. */
+const JSON_START = /^\s*[[{]/u
+
+/** What a completion is asked for after. */
+const WORD = /\w+/u
+
 // What both editors are made of.
 const shared = [basicSetup, syntaxHighlighting(colors), theme]
 
@@ -71,26 +77,13 @@ const viewerLook = EditorView.theme({
 function parseErrors(view: EditorView) {
   const found: Diagnostic[] = []
   // A body that is not JSON (a form, plain text) is not an error.
-  if (!/^\s*[[{]/u.test(view.state.doc.toString())) return found
+  if (!JSON_START.test(view.state.doc.toString())) return found
   syntaxTree(view.state).iterate({
     enter: ({ type, from, to }) => {
       if (type.isError) found.push({ from, to, severity: 'error', message: 'Not valid JSON' })
     },
   })
   return found
-}
-
-/** Adds every property name of a JSON value to `keys`. */
-function collectKeys(value: unknown, keys: Set<string>) {
-  if (Array.isArray(value)) {
-    for (const item of value) collectKeys(item, keys)
-    return
-  }
-  if (!isRecord(value)) return
-  for (const [key, child] of Object.entries(value)) {
-    keys.add(key)
-    collectKeys(child, keys)
-  }
 }
 
 /**
@@ -107,16 +100,12 @@ export function mountBody(parent: Element, onChange: (filled: boolean) => void) 
   let unread: string[] = []
   const readResponses = () => {
     for (const response of unread) {
-      try {
-        collectKeys(JSON.parse(response), keys)
-      } catch {
-        // Not JSON after all: nothing to suggest.
-      }
+      for (const key of jsonKeys(response)) keys.add(key)
     }
     unread = []
   }
   const complete = (context: CompletionContext) => {
-    const word = context.matchBefore(/\w+/u)
+    const word = context.matchBefore(WORD)
     if (!word) return null
     readResponses()
     return {

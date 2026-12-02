@@ -67,50 +67,29 @@ const reactEffects = [
   'use',
 ]
 
-/** Pure functions: no editor, no Node, no React, no store, none of the `effects`. */
-export function pureLint(files: readonly string[], effects: readonly string[]): Override {
-  return {
-    files: [...files],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                'vscode',
-                'node:*',
-                'react',
-                'react/*',
-                'react-dom',
-                'react-dom/*',
-                'zustand',
-                'zustand/*',
-                ...effects,
-              ],
-              message,
-            },
-          ],
-        },
-      ],
-      'no-restricted-globals': ['error', ...globals],
-      'no-restricted-properties': ['error', ...properties],
-    },
-  }
-}
-
 /**
- * Pure components: what is drawn is the props and nothing else, and what happens is reported
- * through a prop, not done. No store, no effect, no state of their own.
+ * Pure code: no editor, no Node, no store, none of the `effects`, nothing of the page.
+ *
+ * With `components`, the files are React components, which may draw (`react`, `memo`,
+ * `useCallback`) but keep nothing between two draws and do nothing after one: what is drawn
+ * is the props, and what happens is reported through a prop. Without, React is out
+ * altogether.
  */
-export function pureComponentLint(files: readonly string[], effects: readonly string[]): Override {
+export function pureLint(
+  files: readonly string[],
+  effects: readonly string[],
+  { components = false }: { readonly components?: boolean } = {},
+): Override {
+  const react = components
+    ? { paths: [{ name: 'react', importNames: reactEffects, message }] }
+    : { patterns: ['react', 'react/*'] }
   return {
     files: [...files],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          paths: [{ name: 'react', importNames: reactEffects, message }],
+          paths: react.paths ?? [],
           patterns: [
             {
               group: [
@@ -120,6 +99,7 @@ export function pureComponentLint(files: readonly string[], effects: readonly st
                 'react-dom/*',
                 'zustand',
                 'zustand/*',
+                ...(react.patterns ?? []),
                 ...effects,
               ],
               message,
@@ -129,6 +109,11 @@ export function pureComponentLint(files: readonly string[], effects: readonly st
       ],
       'no-restricted-globals': ['error', ...globals],
       'no-restricted-properties': ['error', ...properties],
+      // `new Date()`, which the list above cannot name.
+      'custom/no-current-time': 'error',
+      // A pure function does not write to what it is given, and its types say so. Not for a
+      // component: the events and the nodes of React are not declared readonly.
+      ...(components ? {} : { 'typescript/prefer-readonly-parameter-types': 'error' }),
     },
   }
 }
