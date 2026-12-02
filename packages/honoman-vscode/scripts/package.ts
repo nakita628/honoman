@@ -23,10 +23,15 @@ const {
 
 await fsp.writeFile(
   path.join(dist, 'package.json'),
-  `${JSON.stringify({ ...kept, main: './extension.cjs', files: ['extension.cjs', 'webview.iife.js', 'README.md', 'LICENSE'] }, null, 2)}\n`,
+  `${JSON.stringify({ ...kept, main: './extension.cjs', files: ['extension.cjs', 'webview.iife.js', 'README.md', 'LICENSE', 'icon.png'] }, null, 2)}\n`,
 )
 await fsp.copyFile(path.join(root, 'README.md'), path.join(dist, 'README.md'))
 await fsp.copyFile(path.join(root, '../../LICENSE'), path.join(dist, 'LICENSE'))
+// The Marketplace wants a square PNG: the icon of the README is wider than it is tall.
+await fsp.copyFile(
+  path.join(root, '../../assets/icon/honoman-square.png'),
+  path.join(dist, 'icon.png'),
+)
 
 // `dependencies: false`: there are none, and vsce would ask npm about a pnpm workspace.
 await createVSIX({ cwd: dist, packagePath: vsix, dependencies: false })
