@@ -41,7 +41,7 @@ function stopGroup(pid: number | undefined) {
     // A negative id is the process group: the command leads one of its own (`detached`).
     process.kill(-pid, 'SIGTERM')
   } catch {
-    // It has ended already.
+    // It has ended already, or this is Windows, which has no process groups.
   }
 }
 
@@ -62,11 +62,15 @@ export async function exec(code: string, cwd: string, signal?: AbortSignal) {
       cwd,
       env: { NO_COLOR: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
-      detached: true,
+      // Not on Windows, which has no such group, and where it would open a console window.
+      detached: process.platform !== 'win32',
+      windowsHide: true,
     },
   })
   const stop = () => {
     stopGroup(running.pid)
+    // And bash itself, which is all there is to stop where there is no group.
+    running.kill()
   }
   signal?.addEventListener('abort', stop, { once: true })
   if (signal?.aborted) stop()
