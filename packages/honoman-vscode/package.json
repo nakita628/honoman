@@ -1,7 +1,7 @@
 {
   "name": "honoman",
   "displayName": "Honoman",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Unofficial: not a Hono project. Run the `hono request` code blocks of a Markdown file from the editor and the preview, and read the response in a side panel.",
   "categories": [

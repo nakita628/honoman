@@ -1,5 +1,11 @@
 # honoman
 
+## 0.0.2
+
+### Patch Changes
+
+- [#4](https://github.com/nakita628/honoman/pull/4) [`c448717`](https://github.com/nakita628/honoman/commit/c44871704a46c5331460026d2ee012dbd25cc942) Thanks [@nakita628](https://github.com/nakita628)! - Honoman has an icon of its own on the Marketplace and in the Extensions view.
+
 ## 0.0.1
 
 ### Patch Changes
