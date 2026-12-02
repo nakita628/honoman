@@ -280,29 +280,6 @@ export function toJsonCommand(code: string) {
 }
 
 /**
- * Where the code of a block is in a Markdown document, for an edit that replaces it: from
- * the start of `startLine` to `endColumn` of `endLine`. Lines are 0-based.
- *
- * The block is found by its code, not by its line: a line number goes stale while a request
- * is on its way and the file is edited. `undefined` when no block has this code any more.
- */
-export function codeRange(
-  text: string,
-  code: string,
-):
-  | { readonly startLine: number; readonly endLine: number; readonly endColumn: number }
-  | undefined {
-  const block = findHonoRequestBlocks(text).find((found) => found.code === code)
-  if (!block) return undefined
-  const endLine = block.end - 1
-  return {
-    startLine: block.line + 1,
-    endLine,
-    endColumn: text.split(LINE_BREAK)[endLine]?.length ?? 0,
-  }
-}
-
-/**
  * What a run printed, read. `structured` says the command was run with `-J`: output that is
  * not what `-J` prints (a build error) is shown as it is.
  */

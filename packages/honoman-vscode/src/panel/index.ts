@@ -4,17 +4,7 @@ import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 
 import type { Webview, WebviewPanel } from 'vscode'
-import {
-  env,
-  EventEmitter,
-  ProgressLocation,
-  Range,
-  Uri,
-  ViewColumn,
-  window,
-  workspace,
-  WorkspaceEdit,
-} from 'vscode'
+import { env, EventEmitter, ProgressLocation, Uri, ViewColumn, window, workspace } from 'vscode'
 
 import { projectRoot, runBlock } from '../core/index.js'
 import { read } from '../guard/index.js'
@@ -22,7 +12,6 @@ import { HostMessageSchema } from '../schema/index.js'
 import type { Form, PanelMessage, RunResult } from '../types/index.js'
 import {
   buildCommand,
-  codeRange,
   findHonoRequestBlocks,
   panelPage,
   panelTitle,
@@ -88,27 +77,6 @@ function timeoutSeconds() {
 function setBusy(value: boolean) {
   busy = value
   post({ type: 'busy', busy })
-}
-
-/**
- * Rewrites a block of the Markdown file to `command`, and returns the code the block has
- * now: `undefined` when the block is gone. The block is found again by its code right before
- * the edit (`codeRange`).
- */
-async function replaceBlock(uri: Uri, code: string, command: string) {
-  if (code === command) return command
-  const doc = await workspace.openTextDocument(uri)
-  const range = codeRange(doc.getText(), code)
-  if (!range) {
-    void window.showWarningMessage(
-      'Honoman: the block was not found. It may have been edited in the Markdown file.',
-    )
-    return undefined
-  }
-  const change = new WorkspaceEdit()
-  change.replace(uri, new Range(range.startLine, 0, range.endLine, range.endColumn), command)
-  await workspace.applyEdit(change)
-  return command
 }
 
 /** Runs a block and shows the response in the panel. The Markdown file is not changed. */
@@ -178,11 +146,9 @@ async function onMessage(value: unknown) {
     return
   }
   if (busy) return
-  const current = target
-  const command = buildCommand(message.form)
-  const written = await replaceBlock(current.uri, current.code, command)
-  if (written === undefined) return
-  await run(update(current, { code: written }))
+  // Send of the panel: the form is run as the command it makes. The Markdown file keeps the
+  // block as it was written.
+  await run(update(target, { code: buildCommand(message.form) }))
 }
 
 /** The HTML of the panel. Only the script that carries the nonce runs. */
