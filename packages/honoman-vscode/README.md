@@ -29,4 +29,4 @@ than `honoman.timeout` (30 seconds unless set, `0` to wait for ever) is stopped.
 
 ## License
 
-MIT
+Distributed under the MIT License. See [LICENSE](https://github.com/nakita628/honoman?tab=MIT-1-ov-file) for more information.
